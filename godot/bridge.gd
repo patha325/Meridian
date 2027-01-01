@@ -28,6 +28,16 @@ var portrait := TextureRect.new()
 var station := ""
 var choice_list: Array = []
 var red := false
+var chat=preload("res://consult.gd").new()
+var ship=preload("res://ship.gd").new()
+var entry: LineEdit
+var response: Label
+var in_chat=false
+var outside=false
+var saved_position: Vector3
+var orbit_angle=.69
+var elevation=.29
+var distance=18.0
 
 func finish_material(c: Color, glow: bool) -> StandardMaterial3D:
  var k = str(c)+str(glow)
@@ -261,6 +271,8 @@ func interface_setup():
  dialogue.hide()
 
 func page(heading,body,items,sen=false):
+ in_chat=false
+ chat.cancel()
  portrait.visible=sen
  dialogue.show()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -282,13 +294,18 @@ func page(heading,body,items,sen=false):
  ui_label(options,"SEN    /    TRUST  "+str(trust)+"          ESC    /    BRIDGE",15,ICE)
 
 func close_page():
+ chat.cancel()
+ in_chat=false
  dialogue.hide()
  portrait.hide()
  choice_list=[]
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func briefing():
- page("ALINA SEN","The signal changed when we stopped transmitting.",[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"]],true)
+ if ending!="":
+  command()
+  return
+ page("ALINA SEN","The signal changed when we stopped transmitting.",[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"],["Advanced · Open conversation","chat"]],true)
 
 func command():
  seated=true
@@ -298,7 +315,7 @@ func command():
  if ending!="":
   page("CAPTAIN’S LOG",ending,[["Replay First Light","reset"],["Leave the chair","stand"]])
  elif stage==0:
-  page("FIRST LIGHT","An unidentified pulse is following our survey ship. Science has requested radio silence. The escort is asking for orders.",[["Consult Alina Sen","sen"],["Take the ship to red alert","alert"],["Leave the chair","stand"]])
+  page("FIRST LIGHT","Since leaving Nacre, we have heard the same rhythm we recorded in the vents. This time it is following us. Sen requests radio silence. Our escort is waiting for orders.",[["Consult Alina Sen","sen"],["Take the ship to red alert","alert"],["Leave the chair","stand"]])
  else:
   var items=[["Order a protective withdrawal","leave"],["Transmit our identification","send"],["Consult Sen again","sen"]]
   if evidence: items.push_front(["Repeat the missing interval in silence","quiet"])
@@ -313,7 +330,9 @@ func choose(i):
    seated=false
    camera.position=Vector3(0,1.85,3.8)
    close_page()
+  "dismiss": close_page()
   "sen": briefing()
+  "chat": advanced()
   "ask":
    if not opinion: trust+=6
    opinion=true
@@ -333,16 +352,22 @@ func choose(i):
   "quiet","leave","send":
    if action=="quiet":
     trust+=10
-    ending="At the sixth second the signal returns, carrying the rhythm of our own heartbeat. Sen requests permission to begin a dictionary. First contact established."
+    ending="At the sixth second the signal returns, carrying the rhythm of our own heartbeat. Sen labels the first entry in the Nacre dictionary: a pause. First contact established."
    elif action=="leave":
-    ending="The escort leads Meridian beyond the signal. The crew is safe. Sen archives the unanswered call."
+    ending="The escort leads Meridian beyond the signal. The crew is safe. Sen archives the unanswered call alongside the Nacre recording."
    else:
     trust-=4
-    ending="Our identification burst fills the gap. A last pulse crosses the bow, then the source goes dark."
+    ending="Our identification burst fills the gap. A last pulse crosses the bow. The Nacre monitors go silent at the same instant."
    stage=2
    command()
 
 func _ready():
+ add_child(chat)
+ chat.answer.connect(func(text):
+  if in_chat and is_instance_valid(response): response.text=text)
+ add_child(ship)
+ ship.position=Vector3(250,0,0)
+ ship.construct(self)
  build_deck()
  add_child(camera)
  camera.current=true
@@ -350,6 +375,7 @@ func _ready():
  camera.position=Vector3(0,1.85,3.8)
  interface_setup()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ if "--test-chat" in OS.get_cmdline_user_args(): test_chat()
  if "--test" in OS.get_cmdline_user_args(): check_story()
  if "--capture" in OS.get_cmdline_user_args(): capture()
 
@@ -360,16 +386,38 @@ func _unhandled_input(e):
    else: Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
    return
   if dialogue.visible:
+   if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
    return
+  if e.keycode==KEY_J:
+   var log_text="01    Nacre   /   A repeating pattern was detected in the vents. It followed us into orbit."
+   if opinion: log_text+="\n\n02    Hypothesis   /   Sen thinks the gaps may carry meaning."
+   if red: log_text+="\n\nAlert   /   Shields raised. No weapons signatures."
+   if evidence: log_text+="\n\n03    Verified   /   Three pulses and a six-second silence. The beacon interrupts the exchange."
+   if ending!="": log_text+="\n\n04    Outcome   /   "+ending
+   page("MISSION LOG",log_text,[["Return","dismiss"]])
+   return
+  if e.keycode==KEY_V:
+   set_exterior(not outside)
+   return
+  if outside and e.keycode!=KEY_Q: return
   if e.keycode==KEY_E:
    if station=="Science": briefing()
    elif station=="Chair": command()
   if e.keycode==KEY_R and ending!="": get_tree().reload_current_scene()
   if e.keycode==KEY_Q: get_tree().quit()
  if dialogue.visible: return
- if e is InputEventMouseButton and e.pressed: Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ if e is InputEventMouseButton and e.pressed:
+  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+  if outside and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+   distance=clamp(distance+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),12.,34.)
+   position_orbit()
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+  if outside:
+   orbit_angle-=e.relative.x*.004
+   elevation=clamp(elevation+e.relative.y*.004,-1.47,1.47)
+   position_orbit()
+   return
   yaw-=e.relative.x*.002
   pitch=clamp(pitch-e.relative.y*.002,-1.15,1.15)
 
@@ -378,6 +426,7 @@ func _process(dt):
  for i in range(crew.size()):
   crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
  if dialogue.visible: return
+ if outside: return
  if not seated:
   var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
   var p=camera.position+dir.normalized().rotated(Vector3.UP,yaw)*min(dt,.05)*3.3
@@ -394,10 +443,15 @@ func _process(dt):
  var at=camera.position
  station="Chair" if seated or Vector2(at.x,at.z-1.7).length()<2.4 else ""
  if not seated and Vector2(at.x-2.52,at.z+1.74).length()<2.6: station="Science"
- title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")
- prompt.text="E     TALK TO SEN" if station=="Science" else ("E     TAKE COMMAND" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
+ title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")+"     /     "+objective()
+ prompt.text="E     TALK TO SEN" if station=="Science" else ("E   TAKE COMMAND     /     V   EXTERIOR     /     J   LOG" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
 
 func check_story():
+ set_exterior(true)
+ if ship.collectors.size()!=2 or ship.dome.global_position.y<=.82 or not outside:
+  get_tree().quit(1)
+  return
+ set_exterior(false)
  command()
  choose(0)
  choose(1)
@@ -406,6 +460,10 @@ func check_story():
  choose(0)
  if stage!=2 or trust!=66 or not ending.contains("contact established"):
   push_error("First contact failed")
+  get_tree().quit(1)
+  return
+ briefing()
+ if choice_list[0][1]!="reset":
   get_tree().quit(1)
   return
  for path in [0,1]:
@@ -424,14 +482,20 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science"]:
+ for shot in ["bridge","science","exterior","channel"]:
+  if shot=="exterior":
+   close_page()
+   set_exterior(true)
+  if shot=="channel":
+   set_exterior(false)
+   advanced()
   if shot=="science":
    briefing()
    await get_tree().process_frame
   for i in range(5):
    await get_tree().process_frame
    await RenderingServer.frame_post_draw
-  if shot=="science":
+  if shot=="science" or shot=="channel":
    print("Conversation panel ",dialogue.get_global_rect()," portrait ",portrait.get_global_rect())
    if not dialogue.is_visible_in_tree() or portrait.size.x<1000 or dialogue.size.y<640 or dialogue.position.x>get_viewport().get_visible_rect().size.x*.55:
     push_error("Dialogue is outside the visible viewport")
@@ -441,4 +505,128 @@ func capture():
   if result!=OK:
    get_tree().quit(1)
    return
+ get_tree().quit()
+
+func mission_facts():
+ var fact="First Light. A rhythm heard in the vents on Nacre has followed us into orbit. Its origin is unknown. Our escort awaits orders. An unknown signal changes when our survey beacon stops."
+ if opinion: fact+=" Sen suspects that gaps matter."
+ if red: fact+=" Shields are raised. The pulse accelerated. No weapons signatures detected."
+ if evidence: fact+=" Recording confirmed three pulses and a six-second silence. We have not replied."
+ return fact+" Current trust: "+str(trust)+"."
+
+func advanced():
+ page("SEN    /    OPEN CHANNEL","",[],true)
+ in_chat=true
+ # Keep the story step visible independently of model-generated text.
+ ui_label(options,objective(),16,LIGHT)
+ var row=HBoxContainer.new()
+ options.add_child(row)
+ var provider=OptionButton.new()
+ provider.add_item("Ollama")
+ provider.add_item("Ollaborate")
+ provider.select(int(chat.council))
+ provider.item_selected.connect(func(i): chat.council=i==1)
+ row.add_child(provider)
+ var model=LineEdit.new()
+ row.add_child(model)
+ model.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ model.placeholder_text="Installed model tag"
+ model.text=chat.model
+ model.max_length=80
+ model.text_changed.connect(func(t): chat.model=t.strip_edges())
+ ui_label(options,"Optional • Send shares your question, current briefing and four recent exchanges with the selected local service.",15,WHITE)
+ var scroll=ScrollContainer.new()
+ scroll.custom_minimum_size=Vector2(510,148)
+ scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+ options.add_child(scroll)
+ response=ui_label(scroll,chat.last_reply,19,ICE)
+ response.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ entry=LineEdit.new()
+ entry.placeholder_text="Ask Sen…"
+ entry.max_length=480
+ options.add_child(entry)
+ entry.text_submitted.connect(func(_t): send_question())
+ var controls=HBoxContainer.new()
+ options.add_child(controls)
+ for pair in [["Send",send_question],["Clear chat",clear_chat],["Return to Sen",briefing]]:
+  var b=Button.new()
+  b.text=pair[0]
+  b.custom_minimum_size=Vector2(150,42)
+  b.pressed.connect(pair[1])
+  controls.add_child(b)
+ entry.grab_focus()
+
+func clear_chat():
+ chat.cancel()
+ chat.history.clear()
+ chat.last_reply="Conversation cleared. Mission progress retained."
+ response.text=chat.last_reply
+ entry.clear()
+
+func send_question():
+ if chat.pending: return
+ if entry.text.strip_edges()=="" or chat.model=="":
+  response.text="Enter a model tag and a question."
+  return
+ response.text="Waiting for Sen…"
+ if chat.submit(entry.text,mission_facts()):
+  entry.clear()
+  entry.grab_focus()
+
+func objective():
+ if ending!="": return "04    Review the captain’s log"
+ if evidence: return "03    Choose a response at the command chair"
+ if stage>0: return "02    Review Sen’s recording or issue orders"
+ return "01    Consult science about the signal"
+
+func set_exterior(enable):
+ outside=enable
+ if enable:
+  saved_position=camera.position
+  orbit_angle=.69
+  elevation=.29
+  distance=18.0
+  position_orbit()
+ else:
+  camera.position=saved_position
+  camera.rotation=Vector3(pitch,yaw,0)
+ title.text="  M E R I D I A N     /     EXTERIOR"
+ prompt.text="V    BRIDGE      •      MOUSE    ORBIT      •      WHEEL    ZOOM"
+
+func position_orbit():
+ var axis=Vector3(sin(orbit_angle)*cos(elevation),sin(elevation),cos(orbit_angle)*cos(elevation))
+ camera.position=ship.position+axis*distance
+ camera.look_at(ship.position)
+
+func test_chat():
+ command()
+ choose(0)
+ advanced()
+ var before=mission_facts()
+ for i in range(6):
+  chat.council=i%2==1
+  entry.text="Question "+str(i)
+  send_question()
+  while chat.pending: await get_tree().process_frame
+  if not response.text.begins_with("Advisory") or before!=mission_facts() or stage!=0 or evidence or ending!="":
+   push_error("Dialogue channel failed: "+response.text)
+   get_tree().quit(1)
+   return
+ if chat.history.size()!=8:
+  get_tree().quit(1)
+  return
+ chat.model="missing"
+ entry.text="Question"
+ send_question()
+ while chat.pending: await get_tree().process_frame
+ if response.text!=chat.FAILED:
+  get_tree().quit(1)
+  return
+ clear_chat()
+ briefing()
+ choose(0)
+ if not evidence or not chat.history.is_empty():
+  get_tree().quit(1)
+  return
+ print("Optional dialogue: both backends, state isolation, memory limit and fallback passed")
  get_tree().quit()
