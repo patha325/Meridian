@@ -132,6 +132,27 @@ func console(pos,side):
  chair(pos+Vector3(0,0,1.18))
  officer(pos+Vector3(0,0,1.06),side)
 
+func window_frame(side):
+ var path=Curve3D.new()
+ for i in range(37):
+  var a=PI*i/36
+  path.add_point(Vector3(side*(5.24+1.39*sin(a)),2.22+1.52*cos(a),-5.22))
+ var rib=CSGPolygon3D.new()
+ var contour=PackedVector2Array()
+ for i in range(24):
+  contour.append(Vector2(cos(TAU*i/24)*.34,sin(TAU*i/24)*.41))
+ var guide=Path3D.new()
+ guide.curve=path
+ guide.name="Port" if side<0 else "Starboard"
+ add_child(guide)
+ add_child(rib)
+ rib.polygon=contour
+ rib.material=finish_material(WHITE,false)
+ rib.mode=CSGPolygon3D.MODE_PATH
+ rib.path_node=rib.get_path_to(guide)
+ rib.path_interval=.08
+ rib.smooth_faces=true
+
 func build_deck():
  drum(self,-.11,9.4,.22,FLOOR)
  drum(self,4.62,9.6,.24,WHITE)
@@ -158,11 +179,7 @@ func build_deck():
  for side in [-1,1]:
   console(Vector3(side*2.52,0,-2.8),side)
   console(Vector3(side*5.45,0,.33),side)
-  for i in range(13):
-   var a=PI*i/24
-   var pos=Vector3(side*(5.24+1.39*sin(a)),2.22+1.52*cos(a),-5.22)
-   oval(self,pos,Vector3(.8,.87,1.25),WHITE)
-   oval(self,Vector3(pos.x,4.44-pos.y,pos.z),Vector3(.8,.87,1.25),WHITE)
+  window_frame(side)
  chair(Vector3(0,0,1.7))
  var world=WorldEnvironment.new()
  var env=Environment.new()
@@ -215,7 +232,7 @@ func interface_setup():
  title.add_theme_font_size_override("font_size",19)
  title.add_theme_constant_override("outline_size",6)
  hud.add_child(prompt)
- prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+ prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
  prompt.offset_left=-345
  prompt.offset_right=345
  prompt.offset_top=-100
@@ -223,14 +240,14 @@ func interface_setup():
  prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  prompt.add_theme_stylebox_override("normal",card())
  hud.add_child(portrait)
- portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+ portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
- portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ portrait.stretch_mode=TextureRect.STRETCH_SCALE
  portrait.texture=preload("res://art/sen.png")
  portrait.hide()
  hud.add_child(dialogue)
- dialogue.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
- dialogue.anchor_left=.46
+ dialogue.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+ dialogue.set_anchor_and_offset(SIDE_LEFT,.46,0)
  var sheet=card()
  sheet.bg_color=Color("102a40")
  sheet.set_corner_radius_all(0)
@@ -407,10 +424,20 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for name in ["bridge","science"]:
-  if name=="science": briefing()
-  for i in range(5): await RenderingServer.frame_post_draw
-  var result=get_viewport().get_texture().get_image().save_png("../"+name+".png")
+ for shot in ["bridge","science"]:
+  if shot=="science":
+   briefing()
+   await get_tree().process_frame
+  for i in range(5):
+   await get_tree().process_frame
+   await RenderingServer.frame_post_draw
+  if shot=="science":
+   print("Conversation panel ",dialogue.get_global_rect()," portrait ",portrait.get_global_rect())
+   if not dialogue.is_visible_in_tree() or portrait.size.x<1000 or dialogue.size.y<640 or dialogue.position.x>get_viewport().get_visible_rect().size.x*.55:
+    push_error("Dialogue is outside the visible viewport")
+    get_tree().quit(1)
+    return
+  var result=get_viewport().get_texture().get_image().save_png("../"+shot+".png")
   if result!=OK:
    get_tree().quit(1)
    return
