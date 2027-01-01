@@ -38,9 +38,34 @@ func face(parent,p,r,w,c,lit=false):
  b.rotation.x=PI/2
  b.position=p
 
-func construct(root):
+# Shared fittings keep new classes compatible with the same flight controls.
+const TYPES={
+ "Cruiser": { "size":1.0, "beam":1., "span":5.36, "lift":2.48, "engine":1., "speed":16., "turn":.85, "range":22. },
+ "Escort": { "size":.69, "beam":.71, "span":3.92, "lift":1.72, "engine":.69, "speed":27., "turn":1.45, "range":16. },
+ "Survey": { "size":.83, "beam":1.18, "span":6.24, "lift":2.84, "engine":.83, "speed":13., "turn":1., "range":48. }
+}
+var spec: Dictionary
+var role: String
+var speed:=0.0
+
+func steer(dt:float,axes:Vector3,throttle:float,brake:bool):
+ var step=axes.limit_length()*spec.turn*dt
+ basis=(basis*Basis.from_euler(step)).orthonormalized()
+ if brake:
+  speed=move_toward(speed,0.,dt*spec.speed*2.)
+ else:
+  speed=clampf(speed+throttle*dt*spec.speed*.7,-spec.speed*.4,spec.speed)
+ position+=basis.z*speed*dt
+
+func construct(root,registry:String,kind:String):
+ name=registry
+ role=kind
+ spec=TYPES[kind]
+ var model=root.group(self,Vector3.ZERO)
+ model.scale=Vector3.ONE*spec.size
  builder=root
- var s=root.group(self,Vector3(0,.82,2.4))
+ var s=root.group(model,Vector3(0,.82,2.4))
+ s.scale.x=spec.beam
  root.oval(s,Vector3.ZERO,Vector3(9.6,1.05,7.88),PEARL)
  root.drum(s,0,4.64,.20,INK).scale.z=.82
  for r in [1.4,2.35,3.8,4.22,4.54]:
@@ -57,7 +82,7 @@ func construct(root):
   root.oval(s,Vector3(1.23*cos(a),.68,1.01*sin(a)),Vector3(.076,.046,.078),LAMP,true)
  dome=root.oval(s,Vector3(0,.74,0),Vector3(2.42,.51,1.99),PEARL)
  var nameplate=Label3D.new()
- nameplate.text="M E R I D I A N"
+ nameplate.text=registry.to_upper()
  nameplate.font_size=68
  nameplate.pixel_size=.005
  nameplate.modulate=INK
@@ -66,22 +91,23 @@ func construct(root):
  nameplate.position=Vector3(0,.49,2.04)
  s.add_child(nameplate)
  # Swept neck and scalloped lower aft profile.
- root.box(self,Vector3(0,-.09,.9),Vector3(1.36,1.92,1.74),PEARL).rotation.x=.42
- shell(self,[[-5.7,0,-.92,-.92],[-5.54,.48,-1.12,-.70],[-4,.81,-1.22,-.43],[-2.65,.94,-1.34,-.32],[-1.42,1.05,-1.84,-.25],[0,1.26,-2.36,-.24],[1.94,1.2,-2.37,-.31],[2.65,.89,-2.19,-.49],[2.7,0,-1.34,-1.34]],PEARL)
+ root.box(model,Vector3(0,-.09,.9),Vector3(1.36,1.92,1.74),PEARL).rotation.x=.42
+ shell(model,[[-5.7,0,-.92,-.92],[-5.54,.48,-1.12,-.70],[-4,.81,-1.22,-.43],[-2.65,.94,-1.34,-.32],[-1.42,1.05,-1.84,-.25],[0,1.26,-2.36,-.24],[1.94,1.2,-2.37,-.31],[2.65,.89,-2.19,-.49],[2.7,0,-1.34,-1.34]],PEARL)
  var dish=Vector3(0,-1.34,2.68)
- root.oval(self,dish,Vector3(1.78,1.72,.35),INK)
+ root.oval(model,dish,Vector3(1.78,1.72,.35),INK)
  for i in range(6):
-  face(self,dish+Vector3(0,0,.2-i*.012),.12+i*.123,.014,PLASMA,true)
- face(self,dish,.854,.044,BRASS)
- root.oval(self,dish+Vector3(0,0,.21),Vector3(.27,.27,.15),Color("bcfaff"),true)
+  face(model,dish+Vector3(0,0,.2-i*.012),.12+i*.123,.014,PLASMA,true)
+ face(model,dish,.854,.044,BRASS)
+ root.oval(model,dish+Vector3(0,0,.21),Vector3(.27,.27,.15),Color("bcfaff"),true)
  for sign_x in [-1,1]:
   var a=Vector3(.55*sign_x,-.89,-1.63)
-  var b=Vector3(5.36*sign_x,2.48,-3.04)
-  var pylon=root.group(self,(a+b)*.5)
+  var b=Vector3(spec.span*sign_x,spec.lift,-3.04)
+  var pylon=root.group(model,(a+b)*.5)
   pylon.basis=Basis(Quaternion(Vector3.UP,(b-a).normalized()))
   root.box(pylon,Vector3.ZERO,Vector3(.27,a.distance_to(b),1.08),PEARL)
   root.box(pylon,Vector3(0,0,.55),Vector3(.19,a.distance_to(b),.035),BRASS)
-  var pod=root.group(self,Vector3(sign_x*5.36,2.48,-3.45))
+  var pod=root.group(model,Vector3(sign_x*spec.span,spec.lift,-3.45))
+  pod.scale.z=spec.engine
   shell(pod,[[-4.7,0,0,0],[-4.56,.29,-.29,.29],[-3.4,.42,-.42,.42],[1.75,.58,-.58,.58],[3.69,.62,-.62,.62],[4.0,.55,-.55,.55],[4.01,0,0,0]],PEARL)
   for z in [2.67,3.67,3.98]:
    face(pod,Vector3(0,0,z),.61 if z<3.8 else .55,.032,BRASS if z>3 else EDGE)
@@ -94,3 +120,17 @@ func construct(root):
    root.box(strip,Vector3.ZERO,Vector3(.105,.32,5.84),INK)
    root.box(strip,Vector3(.058*d,0,0),Vector3(.032,.119,5.55),PLASMA,true)
   root.oval(pod,Vector3(0,0,-4.57),Vector3(.49,.49,.28),PLASMA,true)
+
+  if kind=="Escort":
+   # Short paired outboard impulse housings.
+   var rail=root.group(model,Vector3(sign_x*1.95,.68,-.58))
+   root.box(rail,Vector3.ZERO,Vector3(.88,.52,3.8),EDGE)
+   root.box(rail,Vector3(0,0,-1.92),Vector3(.69,.24,.05),Color("ff6435"),true)
+ if kind=="Survey":
+  # Aft interferometer stays below the engine sightline.
+  root.box(model,Vector3(0,.1,-4),Vector3(.42,2.,.57),EDGE)
+  root.box(model,Vector3(0,1.08,-4),Vector3(7.6,.34,.72),PEARL)
+  for i in range(-8,9):
+   root.box(model,Vector3(i*.42,1.08,-4.38),Vector3(.32,.17,.06),PLASMA,true)
+  root.oval(model,Vector3(0,1.08,-4),Vector3(2.3,.75,2.3),INK)
+  band(model,1.27,1.,.045,PLASMA,true).position.z=-4

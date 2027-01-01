@@ -60,6 +60,7 @@ jobs:
         run: |
           /tmp/godot --headless --import
           timeout 45 /tmp/godot --headless -- --test | tee /tmp/story.log
+          grep -q 'range gates and bridge return passed' /tmp/story.log
           grep -q 'three endings, trust and alert passed' /tmp/story.log
       - name: Test optional dialogue against a local stub
         run: |
@@ -79,6 +80,8 @@ jobs:
             bridge.png
             science.png
             exterior.png
+            fleet.png
+            helm.png
             channel.png
           if-no-files-found: error
       - name: Build Windows desktop prototype
@@ -88,7 +91,7 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.6.1-preview-Windows
+          name: Meridian-0.7.0-preview-Windows
           path: |
             build/
             dialogue/*.py

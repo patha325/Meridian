@@ -29,7 +29,15 @@ var station := ""
 var choice_list: Array = []
 var red := false
 var chat=preload("res://consult.gd").new()
-var ship=preload("res://ship.gd").new()
+const Hull=preload("res://ship.gd")
+var fleet=[]
+var ship
+var helm=false
+var deck=Node3D.new()
+var space=Node3D.new()
+var buoy=Node3D.new()
+var sample=""
+var telemetry=Label.new()
 var entry: LineEdit
 var response: Label
 var in_chat=false
@@ -249,6 +257,11 @@ func interface_setup():
  prompt.offset_bottom=-28
  prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  prompt.add_theme_stylebox_override("normal",card())
+ hud.add_child(telemetry)
+ telemetry.position=Vector2(32,65)
+ telemetry.add_theme_font_size_override("font_size",17)
+ telemetry.add_theme_stylebox_override("normal",card())
+ telemetry.hide()
  hud.add_child(portrait)
  portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -305,7 +318,7 @@ func briefing():
  if ending!="":
   command()
   return
- page("ALINA SEN","The signal changed when we stopped transmitting.",[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"],["Advanced · Open conversation","chat"]],true)
+ page("ALINA SEN",("The signal changed when we stopped transmitting." if not sample else sample+" caught the same six-second gap at the buoy. Listen to what our beacon does to it."),[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"],["Advanced · Open conversation","chat"]],true)
 
 func command():
  seated=true
@@ -365,10 +378,25 @@ func _ready():
  add_child(chat)
  chat.answer.connect(func(text):
   if in_chat and is_instance_valid(response): response.text=text)
- add_child(ship)
- ship.position=Vector3(250,0,0)
- ship.construct(self)
+ add_child(deck)
  build_deck()
+ for child in get_children():
+  if child!=deck and child is Node3D and not child is DirectionalLight3D:
+   child.reparent(deck)
+ add_child(space)
+ space.hide()
+ for row in [["Meridian","Cruiser",Vector3.ZERO],["Kestrel","Escort",Vector3(-15,3,7)],["Tern","Survey",Vector3(9,-3,-15)]]:
+  var hull=Hull.new()
+  space.add_child(hull)
+  hull.position=row[2]
+  hull.construct(self,row[0],row[1])
+  fleet.append(hull)
+ ship=fleet[0]
+ space.add_child(buoy)
+ buoy.position=Vector3(0,18,104)
+ oval(buoy,Vector3.ZERO,Vector3.ONE*2,GOLD,true)
+ for r in [3.,4.]:
+  ring(buoy,0,r,.09,ICE,true).rotation.x=1.3
  add_child(camera)
  camera.current=true
  camera.fov=65
@@ -391,6 +419,7 @@ func _unhandled_input(e):
    return
   if e.keycode==KEY_J:
    var log_text="01    Nacre   /   A repeating pattern was detected in the vents. It followed us into orbit."
+   if sample: log_text+="\n\nPassive scan   /   "+sample+" recorded six seconds of silence between pulse groups."
    if opinion: log_text+="\n\n02    Hypothesis   /   Sen thinks the gaps may carry meaning."
    if red: log_text+="\n\nAlert   /   Shields raised. No weapons signatures."
    if evidence: log_text+="\n\n03    Verified   /   Three pulses and a six-second silence. The beacon interrupts the exchange."
@@ -400,7 +429,18 @@ func _unhandled_input(e):
   if e.keycode==KEY_V:
    set_exterior(not outside)
    return
-  if outside and e.keycode!=KEY_Q: return
+  if outside and e.keycode!=KEY_Q:
+   match e.keycode:
+    KEY_TAB: select_ship((fleet.find(ship)+1)%fleet.size())
+    KEY_1,KEY_2,KEY_3: select_ship(e.keycode-KEY_1)
+    KEY_H: set_helm(not helm)
+    KEY_F:
+     if helm and ship.position.distance_to(buoy.position)>1.:
+      var aim=ship.position.direction_to(buoy.position)
+      ship.basis=Basis.looking_at(aim,Vector3.RIGHT if absf(aim.y)>.99 else Vector3.UP,true)
+    KEY_E:
+     if helm: record_signal()
+   return
   if e.keycode==KEY_E:
    if station=="Science": briefing()
    elif station=="Chair": command()
@@ -409,11 +449,12 @@ func _unhandled_input(e):
  if dialogue.visible: return
  if e is InputEventMouseButton and e.pressed:
   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
-  if outside and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-   distance=clamp(distance+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),12.,34.)
+  if outside and not helm and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+   distance=clamp(distance+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),12.,46.)
    position_orbit()
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
   if outside:
+   if helm: return
    orbit_angle-=e.relative.x*.004
    elevation=clamp(elevation+e.relative.y*.004,-1.47,1.47)
    position_orbit()
@@ -426,7 +467,13 @@ func _process(dt):
  for i in range(crew.size()):
   crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
  if dialogue.visible: return
- if outside: return
+ if outside:
+  if helm:
+   var axes=Vector3(key_axis(KEY_DOWN,KEY_UP),key_axis(KEY_LEFT,KEY_RIGHT),key_axis(KEY_D,KEY_A))
+   ship.steer(minf(dt,.05),axes,key_axis(KEY_W,KEY_S),Input.is_key_pressed(KEY_SPACE))
+   position_orbit()
+   update_flight()
+  return
  if not seated:
   var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
   var p=camera.position+dir.normalized().rotated(Vector3.UP,yaw)*min(dt,.05)*3.3
@@ -446,7 +493,62 @@ func _process(dt):
  title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")+"     /     "+objective()
  prompt.text="E     TALK TO SEN" if station=="Science" else ("E   TAKE COMMAND     /     V   EXTERIOR     /     J   LOG" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
 
+func press_key(code):
+ var event=InputEventKey.new()
+ event.keycode=code
+ event.pressed=true
+ _unhandled_input(event)
+
+func check_fleet():
+ var start=camera.position
+ press_key(KEY_V)
+ if fleet.size()!=3 or deck.visible or not space.visible: return false
+ for i in range(fleet.size()):
+  var vessel=fleet[i]
+  var initial=vessel.transform
+  if ship!=vessel or vessel.collectors.size()!=2: return false
+  for cap in vessel.collectors:
+   if absf(vessel.to_local(cap.global_position).x)<4.8*vessel.spec.beam*vessel.spec.size: return false
+  for axis in [Vector3.RIGHT,Vector3.UP,Vector3.BACK]:
+   vessel.steer(.2,axis,1.,false)
+   if vessel.basis.is_equal_approx(Basis.IDENTITY): return false
+   vessel.transform=initial
+  vessel.steer(2.,Vector3.ZERO,1.,false)
+  if vessel.speed!=vessel.spec.speed: return false
+  press_key(KEY_TAB)
+  if vessel.speed!=0. or vessel.position==initial.origin: return false
+  vessel.transform=initial
+ press_key(KEY_H)
+ press_key(KEY_E)
+ if not helm or sample: return false
+ press_key(KEY_F)
+ ship.steer(.5,Vector3.ZERO,1.,false)
+ if ship.position.y<=0: return false
+ ship.position=buoy.position-Vector3.BACK*35
+ press_key(KEY_E)
+ if sample: return false
+ ship.transform=Transform3D.IDENTITY
+ press_key(KEY_3)
+ var old=ship.transform
+ ship.position=buoy.position-Vector3.BACK*35
+ press_key(KEY_E)
+ ship.transform=old
+ press_key(KEY_V)
+ if sample!="Tern" or not mission_facts().contains("Tern") or evidence or trust!=50 or stage!=0: return false
+ if outside or not camera.position.is_equal_approx(start) or not deck.visible: return false
+ sample=""
+ select_ship(0)
+ telemetry.hide()
+ camera.position=start
+ camera.rotation=Vector3.ZERO
+ print("Fleet: three classes, helm, range gates and bridge return passed")
+ return true
+
 func check_story():
+ if not check_fleet():
+  push_error("Fleet checks failed")
+  get_tree().quit(1)
+  return
  set_exterior(true)
  if ship.collectors.size()!=2 or ship.dome.global_position.y<=.82 or not outside:
   get_tree().quit(1)
@@ -482,10 +584,18 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science","exterior","channel"]:
+ for shot in ["bridge","science","exterior","fleet","helm","channel"]:
   if shot=="exterior":
    close_page()
    set_exterior(true)
+  if shot=="fleet":
+   distance=39.
+   elevation=.46
+   position_orbit()
+   telemetry.hide()
+  if shot=="helm":
+   select_ship(2)
+   set_helm(true)
   if shot=="channel":
    set_exterior(false)
    advanced()
@@ -509,6 +619,7 @@ func capture():
 
 func mission_facts():
  var fact="First Light. A rhythm heard in the vents on Nacre has followed us into orbit. Its origin is unknown. Our escort awaits orders. An unknown signal changes when our survey beacon stops."
+ if sample: fact+=" "+sample+" recorded a six-second silence at the buoy."
  if opinion: fact+=" Sen suspects that gaps matter."
  if red: fact+=" Shields are raised. The pulse accelerated. No weapons signatures detected."
  if evidence: fact+=" Recording confirmed three pulses and a six-second silence. We have not replied."
@@ -579,24 +690,63 @@ func objective():
  if stage>0: return "02    Review Sen’s recording or issue orders"
  return "01    Consult science about the signal"
 
+func key_axis(positive,negative):
+ return int(Input.is_key_pressed(positive))-int(Input.is_key_pressed(negative))
+
 func set_exterior(enable):
  outside=enable
+ deck.visible=not enable
+ space.visible=enable
  if enable:
   saved_position=camera.position
-  orbit_angle=.69
-  elevation=.29
-  distance=18.0
-  position_orbit()
+  select_ship(fleet.find(ship))
  else:
+  helm=false
+  ship.speed=0.
+  telemetry.hide()
   camera.position=saved_position
   camera.rotation=Vector3(pitch,yaw,0)
- title.text="  M E R I D I A N     /     EXTERIOR"
- prompt.text="V    BRIDGE      •      MOUSE    ORBIT      •      WHEEL    ZOOM"
+
+func select_ship(index):
+ ship.speed=0.
+ ship=fleet[index]
+ orbit_angle=.69
+ elevation=.29
+ distance=18.
+ set_helm(helm)
+
+func set_helm(enable):
+ helm=enable
+ ship.speed=0.
+ title.text="  "+str(ship.name).to_upper()+"     /     "+ship.role.to_upper()+"     /     "+("HELM" if helm else "EXTERIOR")
+ prompt.text="TAB   SHIP     •     H   INSPECT     •     F   FACE BUOY     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     MOUSE   ORBIT     •     WHEEL   ZOOM     •     V   BRIDGE"
+ position_orbit()
+ update_flight()
+ telemetry.show()
+
+func update_flight():
+ var r=ship.position.distance_to(buoy.position)
+ var task="Nacre buoy    %d m    /    scan within %d m"%[ceil(r),ship.spec.range]
+ if ending: task="First Light complete    /    J   Log"
+ elif sample: task=sample+" recorded the gap    /    V   Return to Sen"
+ elif helm and r<=ship.spec.range: task="E    Record the pulse passively"
+ telemetry.text="01   Meridian     02   Kestrel     03   Tern\n%s   ·   %d m/s max   ·   %d m sensors"%[ship.role,ship.spec.speed,ship.spec.range]
+ if helm:
+  telemetry.text+="\n\n%+.1f m/s    •    "%ship.speed+task+"\nW/S   Thrust    Arrows   Steer    A/D   Roll    Space   Brake"
+
+func record_signal():
+ if ending or sample or ship.position.distance_to(buoy.position)>ship.spec.range: return
+ sample=str(ship.name)
+ ship.speed=0.
 
 func position_orbit():
+ if helm:
+  camera.position=ship.position+ship.basis*Vector3(0,5,-17)*ship.spec.size
+  camera.look_at(ship.position+ship.basis.z*9,ship.basis.y)
+  return
  var axis=Vector3(sin(orbit_angle)*cos(elevation),sin(elevation),cos(orbit_angle)*cos(elevation))
- camera.position=ship.position+axis*distance
- camera.look_at(ship.position)
+ camera.position=ship.position+ship.basis*axis*distance*ship.spec.size
+ camera.look_at(ship.position,ship.basis.y)
 
 func test_chat():
  command()
