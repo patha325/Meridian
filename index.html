@@ -9,10 +9,32 @@ aside{top:84px;left:2vw;pointer-events:none;background:linear-gradient(100deg,#0
 @media(max-width:680px){#stats{order:5;width:100%}aside{top:76px}strong{display:none}#prompt{bottom:196px}#pad{bottom:196px}}
 @media(max-height:550px){#pad,#prompt{bottom:105px}aside{top:50px;max-width:170px}aside h2{display:none}#hint{display:none}}
 @media(max-width:1120px){strong{display:none}header{flex-wrap:wrap;gap:4px}header button{padding:7px;font-size:11px}}@media(max-width:720px){aside{top:84px}header{padding:5px}header button{padding:6px 4px}#stats{order:6;width:100%}}@media(max-width:410px){header button{font-size:10px}nav{gap:2px}}button:focus-visible{outline:2px solid var(--gold)}dialog button{margin:3px}</style>
+<style>
+body{--ice:#97e2ef;--gold:#ffbf78;--alert:#93cfe5}
+header,footer{background:linear-gradient(100deg,#090e1bf5,#0a1422f5);gap:8px;padding:9px 1.5vw}
+header{border-bottom:3px solid var(--alert)}
+footer{border:0;border-left:10px solid var(--alert);border-radius:0 24px 0 0}
+button{border:0;background:#23374c;border-radius:4px 14px 14px 4px;padding:10px 12px}
+button.on,.prime{background:var(--gold);color:#171221}
+#systems{display:flex;gap:4px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+#systems button{font: bold 11px monospace;letter-spacing:.6px;padding:6px 12px;color:#0a1321;background:#a5ade0}
+#systems button:nth-child(2){background:#ffc349}
+#systems button:nth-child(3){background:#ff7768}
+#systems button.selected{box-shadow:inset 0 0 0 2px white}
+#systems button:first-child{border-radius:16px 3px 3px 16px}
+#systems span{font:11px monospace;color:var(--alert);margin-left:7px}
+aside{border-radius:2px 20px 2px 20px;border-color:var(--alert);border-left-width:6px}
+#flight{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);pointer-events:none;color:#b1e6f4;text-align:center;font:12px monospace;text-shadow:0 2px 3px #000}
+#flight b{font-size:30px}
+#prompt{bottom:193px;background:#061324b0;padding:4px}
+#prompt:empty{display:none}
+@media(max-width:850px){#systems button{font-size:10px;padding:5px 7px}#systems span{display:none}header,footer{padding:5px;gap:4px}#orders button{padding:6px}#stats{font-size:10px}#prompt,#pad{bottom:218px}}
+@media(max-height:520px){#prompt,#pad{bottom:138px}aside{top:48px}#radio{font-size:11px}#systems{margin-bottom:3px}}
+</style>
 <canvas id="sky"></canvas><canvas id="scene"></canvas><div id="labels"></div>
 <header><strong>MERIDIAN</strong><nav id="nav"></nav><div class="push" id="stats"></div><button id="missions">Missions</button><button id="pause">Ⅱ</button><button id="help">?</button></header>
 <aside><em>01 &nbsp; / &nbsp; VEGA REACH</em><h2>The Silent Array</h2><div id="goal"></div></aside>
 <div id="pad"><button data-key="a">◀</button> <button data-key="w">▲</button> <button data-key="s">▼</button> <button data-key="d">▶</button></div><div id="prompt"></div>
-<footer><div id="radio"></div><div id="orders"></div><div id="hint"></div></footer>
+<div id="flight"></div><footer><div id="systems"><button>Normal</button><button>Yellow alert</button><button>Red alert</button><button id="lift">Turbolift</button><button id="save">Save / load</button><button id="sound">Audio</button><span id="status"></span></div><div id="radio"></div><div id="orders"></div><div id="hint"></div></footer>
 <dialog id="modal"></dialog>
-<script src="three.min.js"></script><script src="game.js"></script>
+<script src="three.min.js"></script><script src="game.js"></script><script src="audio.js"></script><script src="voyage.js"></script>

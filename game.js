@@ -95,6 +95,9 @@ const ranges=u=>u.p.distanceTo(base.p),alive=u=>u.hp>0,threat=()=>foes.some(u=>a
 function say(who,msg){log.unshift(who+' — '+msg);$('radio').innerHTML='<b>'+who+'</b> &nbsp; '+msg}
 function button(parent,label,fn,style=''){let b=document.createElement('button');b.textContent=label;b.className=style;b.onclick=fn;$(parent).append(b);return b}
 function view(n,walk=false){
+ if(n===4||n===5){roomView(n,walk);return}
+ if(mode===5)return
+
  if(!walk&&n!==1){cam.position.set(0,1.86,n===0?2.45:8.4);yaw=n===0?0:pi;pitch=-.09}
  mode=n;$('labels').hidden=n!==1;$('pad').hidden=n===1;$('pad').style.visibility=n===1?'hidden':'visible'
  $('nav').replaceChildren();['Bridge','Fleet','Engineering','Helm'].forEach((s,i)=>button('nav',s,()=>view(i),i===mode?'on':''))
@@ -102,7 +105,7 @@ function view(n,walk=false){
 }
 function select(u){
  if(!alive(u)||u.guns===0)return
- if(u.station){if(survey)return;approach();return}
+ if(u.station){if(survey||landing)return;approach();return}
  if(u.hostile){if(peace)return;focus=u;say('TACTICAL','Tracking '+u.name+'. Select Engage to authorise fire.')}
  else{selected=u;say('HELM',u.name+' selected. Tap open space to give a waypoint.')}
  actions()
@@ -114,7 +117,7 @@ function approach(){
  say('HELM','Setting course for transporter range. Escorts in close formation.');actions()
 }
 function scan(){
- if(survey){phase=1;return}
+ if(survey||landing){phase=1;return}
  scanned=true;phase=1
  say('SCIENCE • SEN','The guard drones are replaying a quarantine order. We can transmit a medical override within 20 km, or disable them.')
  actions()
@@ -142,6 +145,7 @@ function powerMenu(){
 }
 function radius(){return power==='Medical'?22:12}
 function actions(){
+ if(mode>=4)return roomActions()
  $('orders').replaceChildren()
  const add=(name,fn,prime=false)=>button('orders',name,fn,prime?'prime':'')
  if(!scanned&&threat())add('Scan array',scan,true)
@@ -151,6 +155,7 @@ function actions(){
  add(formation?'Break formation':'Regroup',()=>{formation=!formation;actions()})
  }
  if(mode===0)add('Captain’s chair',talk)
+ if(landing){landingCommands(add);return}
  if(survey){
  let pending=sites.find(s=>!s.done)
  if(pending)add('Course to '+pending.id,()=>orderSite(pending),true)
@@ -167,12 +172,12 @@ function actions(){
  add('Repair hull',()=>{if(patch>0)say('ORR','Repair crews are still resetting.');else fix()},lead.hp<100&&patch<=0)
  add('Recharge shields',()=>{if(boost>0)return say('ORR','Capacitors recharging.');fore=aft=25;lead.shield=50;boost=22;say('ORR','Shield banks restored.')})
  }else add('Damage control',()=>view(2))
- $('hint').textContent=mode===3?'W/S thrust · A/D turn · Q/E descend / climb · Release to stop · Space pauses':mode===1?'Drag to orbit · Wheel to zoom · Select a ship, then tap space to move · ±5 km changes altitude':'WASD to walk · Drag to look · 1 Bridge   2 Fleet   3 Engineering · Space pauses'
+ $('hint').textContent=mode===3?'W/S thrust · Drag or arrows to steer · A/D yaw · Z/X roll · Q/E lift · R level':mode===1?'Drag to orbit · Wheel to zoom · Select a ship, then tap space to move · ±5 km changes altitude':'WASD to walk · Drag to look · 1 Bridge   2 Fleet   3 Engineering · Space pauses'
 }
 function dialog(title,txt,end=false){
  paused=true;keys={};$('modal').innerHTML='<em>MERIDIAN &nbsp; / &nbsp; COMMAND LOG</em><h1>'+title+'</h1>'+txt+'<p></p>'
  if(!end)button('modal','Resume',resume,'prime')
- if(end)button('modal',survey?'Play The Silent Array':'Play Echo Sounding',()=>jump(survey?1:2),'prime')
+ if(end&&won)button('modal',landing?'Return to Array':survey?'Continue to Nightfall':'Play Echo Sounding',()=>jump(landing?1:survey?3:2),'prime')
  button('modal',end?'Replay mission':'Restart',()=>location.reload())
  $('modal').showModal()
 }
@@ -181,18 +186,21 @@ $('modal').oncancel=e=>{e.preventDefault();resume()}
 $('pause').onclick=()=>dialog('Simulation paused',log.slice(0,5).join('<br><br>'))
 $('help').onclick=()=>dialog('The Silent Array','Recover 42 researchers before the array fails. The four-minute clock starts on your first scan or attack.<p>Scan the array, then approach. Within 20 km, send a medical override or order an attack. Drones defend the inner 16 km. Clear the threat and stay within 12 km for transport.</p><p>In Fleet, select a friendly label and tap a destination. Select a drone to prioritise it. Escorts follow Meridian until given independent orders. Guns fire automatically during combat within 34 km.</p>Engineering can extend transporter range or boost weapons. The clock runs on all decks. Number keys switch views. Space pauses.')
 function finish(win){
- ended=true
+ ended=true;won=win
+ if(win)completeEpisode()
+ if(landing)return dialog(win?'Nightfall evacuated':'Signal lost',win?'All 17 survivors aboard. '+(archive?'The archive is intact.':'The archive was sacrificed to power the beacon.')+'<p>Officer trust · '+trust.join(' / ')+'</p>':'The station collapsed before extraction.',true)
  if(survey)return dialog(win?'Signal resolved':'Signal lost',win?'Your survey isolated a '+period+' second beacon. The fleet has charted a safe corridor.<p>'+readings.join(' / ')+'</p>':'The observation window closed.',true)
  dialog(win?'42 lives saved':lead.hp<=0?'Meridian lost':'Array offline',
  (win?(peace?'The medical override opened a safe corridor.':'The escort cleared the evacuation route.'):'The rescue window closed.')+'<p>Elapsed time &nbsp; '+Math.ceil(elapsed)+' s<br>Flagship hull &nbsp; '+Math.ceil(lead.hp)+'%<br>Escorts returning &nbsp; '+[left,right].filter(alive).length+' / 2<br>Drones disabled &nbsp; '+foes.filter(x=>!alive(x)).length+' / 3</p>'+ (win&&peace&&!foes.some(x=>!alive(x))?'Commendation for peaceful resolution.':''),true)
 }
 function fire(u,t){
+ if(t===lead)sfx(4);else if(u===lead)sfx(3)
  let line=new T.Line(new T.BufferGeometry().setFromPoints([u.p,t.p]),new T.LineBasicMaterial({color:u.hostile?red:ice}))
  space.add(line);beams.push({line,ttl:.23})
- let damage=u.hostile?8:u===lead?15:9
+ let damage=u.hostile?8:u===lead?[15,15,21][condition]:9
  let front=t===lead&&u.p.clone().sub(t.p).dot(new V(0,0,-1).applyQuaternion(t.a.quaternion))>=0
  let absorbed=Math.min(damage,t===lead?(front?fore:aft):t.shield)
- if(t===lead){if(front)fore-=absorbed;else aft-=absorbed;impact=.22}
+ if(t===lead){if(front)fore-=absorbed;else aft-=absorbed;impact=damage>absorbed?.56:.34}
  t.shield-=absorbed;damage-=absorbed
  if(t.hostile&&subsystem!=='Hull'){
  let key=subsystem==='Guns'?'guns':'drive'
@@ -213,6 +221,10 @@ function tick(dt){
  if(phase)elapsed+=dt
  if(elapsed>=240)return finish(false)
  if(mode===3)fly(dt)
+ if(condition){
+ let rate=condition===1?2:1
+ fore=Math.min(25,fore+rate*dt);aft=Math.min(25,aft+rate*dt);lead.shield=fore+aft
+ }
  impact=Math.max(0,impact-dt);boost-=dt;patch-=dt
  if(repair>0){lead.hp=Math.min(100,lead.hp+dt*7);repair-=dt}
  if(phase&&!alert&&threat()&&allies.some(u=>alive(u)&&ranges(u)<16)){engage();say('VALE','Defence perimeter breached. Returning fire.')}
@@ -231,9 +243,9 @@ function tick(dt){
  }
  if(dest){
  let diff=dest.clone().sub(u.p),dist=diff.length()
- if(dist>.08){u.p.addScaledVector(diff.normalize(),Math.min(dist,dt*(u.hostile?2:4)));u.a.rotation.y=Math.atan2(-diff.x,-diff.z)}
+ if(dist>.08){u.p.addScaledVector(diff.normalize(),Math.min(dist,dt*(u.hostile?2:4)));u.a.quaternion.setFromUnitVectors(new V(0,0,-1),diff)}
  else if(u.dest){u.dest=null;actions()}
- }else if(target&&(u!==lead||mode!==3))u.a.rotation.y=Math.atan2(u.p.x-target.p.x,u.p.z-target.p.z)
+ }else if(target&&(u!==lead||mode!==3))u.a.quaternion.setFromUnitVectors(new V(0,0,-1),target.p.clone().sub(u.p).normalize())
  }
  if(survey)collect()
  if(!alive(lead))return finish(false)
@@ -246,12 +258,13 @@ surface.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,d:0};surface.setPointerC
 surface.onpointermove=e=>{
  if(!drag||paused)return
  let x=e.clientX-drag.x,y=e.clientY-drag.y;drag.d+=Math.abs(x)+Math.abs(y);drag.x=e.clientX;drag.y=e.clientY
- if(mode===3)return
+ if(mode===3){steer(-y*.005,-x*.005,0);return}
  if(mode===1){angle-=x*.007;tilt=clamp(tilt+y*.006,.22,1.52)}
  else{yaw-=x*.005;pitch=clamp(pitch-y*.005,-1.25,1.25)}
 }
 surface.onpointercancel=()=>drag=null
 surface.onpointerup=e=>{
+ if(drag&&drag.d<6&&!paused&&[0,2,4,5].includes(mode))pickConsole(e)
  if(drag&&drag.d<6&&mode===1&&!paused){
  cursor.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(cursor,map)
  let hit=units.find(u=>alive(u)&&ray.ray.distanceToPoint(u.p)<3)
@@ -267,6 +280,8 @@ surface.onwheel=e=>{zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.55,2.4)}
 onkeydown=e=>{
  let k=e.key.toLowerCase();if(k===' '){e.preventDefault();if(!e.repeat)paused?resume():$('pause').click();return}
  if(paused)return
+ if(k==='f'&&!e.repeat)interact()
+ if(k.startsWith('arrow'))e.preventDefault()
  keys[k]=true;if(['1','2','3','4'].includes(k))view(+k-1)
 }
 onkeyup=e=>keys[e.key.toLowerCase()]=false
@@ -302,7 +317,7 @@ function resize(){renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));rendere
 onresize=resize;resize()
 function hud(){
  let d=ranges(lead),t=Math.ceil(240-elapsed)
- $('stats').innerHTML='<b>HULL '+Math.ceil(lead.hp)+'%</b> F '+fore*4+'% A '+aft*4+'% '+(power==='Balanced'?'':power)+' &nbsp; '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+ $('stats').innerHTML='<b>HULL '+Math.ceil(lead.hp)+'%</b> F '+Math.round(fore*4)+'% A '+Math.round(aft*4)+'% '+(power==='Balanced'?'':power)+' &nbsp; '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
  $('goal').innerHTML=(power==='Tactical'&&!threat()?'Switch power in Engineering to unlock transport.':rescue?(d<=radius()?'Transporting '+Math.floor(42*rescue/8)+' / 42':'Return within '+radius()+' km to resume transport.'):!phase?'Scan the array to locate 42 missing researchers.':!threat()?d>radius()?'Approach within '+radius()+' km of the array.':'Beam the survivors aboard.':!scanned?'Scan to identify the drones or disable all three.':d>20?'Approach within 20 km to send a medical override.':'Transmit the override or disable the drones.')+'<br><small>ARRAY '+d.toFixed(1)+' KM &nbsp; · &nbsp; '+(peace?'CLEAR':foes.filter(u=>alive(u)&&u.guns).length+' ARMED')+'</small>'
  if(survey)$('goal').innerHTML=(readings.length<3?'Sample A, B and C. Assign a ship to each gold marker in Fleet.':'Tune to the interval between consecutive pulses.')+'<br><b>'+readings.slice().sort().join(' / ')+'</b>'
  $('scene').style.filter=impact?'sepia(.7) saturate(2)':''
@@ -311,12 +326,12 @@ function hud(){
 let last=performance.now(),next=0
 function frame(now){
  let dt=Math.min(.25,(now-last)/1000);last=now
- if(!paused){tick(dt);if(mode===0||mode===2)walk(dt)}
- if(now>next){hud();next=now+120}
- core.material.color.setHex(alert?red:ice);glow.color.copy(core.material.color)
+ if(!paused){tick(dt);if(mode===0||mode===2)walk(dt);else if(mode>=4)walkRoom(dt)}
+ if(now>next){hud();voyageHud();next=now+120}
+ updateDeck(now)
  if(mode===1)drawMap()
  else if(mode===3)outside(false)
- else{if(mode===0)outside(true);renderer.render(deck,cam)}
+ else{if(mode===0)outside(true);renderer.render(mode>=4?interior:deck,cam)}
  requestAnimationFrame(frame)
 }
 // Feed the same simulation into a physical screen and a third-person camera.
@@ -347,26 +362,33 @@ function outside(bridge){
  const fwd=new V(0,0,-1).applyQuaternion(lead.a.quaternion)
  optic.aspect=bridge?3.2:innerWidth/innerHeight;optic.fov=bridge?36:62;optic.updateProjectionMatrix()
  if(bridge){
-  let target=focus||base
+  optic.up.set(0,1,0);let target=focus||base
   optic.position.copy(lead.p).add(new V(0,2,0))
   optic.lookAt(target.p)
   space.background=backdrop;renderer.setRenderTarget(feed)
  }else{
-  optic.position.copy(lead.p).addScaledVector(fwd,-13).add(new V(0,5,0))
+  optic.up.set(0,1,0).applyQuaternion(lead.a.quaternion);optic.position.copy(lead.p).addScaledVector(fwd,-15).addScaledVector(optic.up,5)
   optic.lookAt(lead.p.clone().addScaledVector(fwd,9))
  }
  renderer.render(space,optic)
  if(bridge){renderer.setRenderTarget(null);space.background=null}
  grid.visible=marker.visible=lead.a.visible=true
 }
+function steer(x,y,z){
+ lead.dest=null
+ lead.a.rotateX(x).rotateY(y).rotateZ(z)
+ lead.a.quaternion.normalize()
+}
 function fly(dt){
- let turn=+!!keys.a-!!keys.d,thrust=+!!keys.w-!!keys.s,lift=+!!keys.e-!!keys.q
- if(!(turn||thrust||lift))return
+ const axis=(a,b)=>Number(!!keys[a])-Number(!!keys[b])
+ const turn=axis('a','d')+axis('arrowleft','arrowright'),tilt=axis('arrowup','arrowdown'),bank=axis('z','x')
+ const v=new V(axis('l','j'),axis('e','q'),axis('s','w'))
+ if(keys.r){lead.a.quaternion.identity();lead.dest=null}
+ if(!(turn||tilt||bank||v.lengthSq()))return
  if(!phase)scan()
- lead.dest=null;lead.a.rotation.y+=turn*dt*1.6
- lead.p.addScaledVector(new V(0,0,-1).applyQuaternion(lead.a.quaternion),dt*thrust*6)
- lead.p.y+=lift*dt*4
- lead.p.clamp(new V(-48,-15,-48),new V(48,15,48))
+ steer(tilt*dt*1.35,turn*dt*1.6,bank*dt*1.8)
+ lead.p.addScaledVector(v.normalize().applyQuaternion(lead.a.quaternion),dt*6)
+ lead.p.clampScalar(-60,60)
 }
 function talk(){
  paused=true;keys={}
@@ -375,17 +397,21 @@ function talk(){
  'Sen · Science':survey?'Take three readings from different positions. Compare successive pulse times, then tune the receiver to the common interval.':peace?'The array is safe. Recover the team.':'Scan first. Send the override between 16 and 20 km to avoid exchanging fire.',
  'Vale · Tactical':survey?'We can split the formation. Send each escort to a separate marker.':alert?'Turn a fresh shield toward incoming fire. Their guns fail after 40 points penetrate the shields.':'Select a drone in Fleet. Choose Guns to neutralise it without destroying the hull.',
  'Orr · Engineering':survey?'Use altitude controls to match each marker, or assign a course automatically.':'Switch to Medical for a four-second transfer at up to 22 km. Tactical power locks the transporter.'}
- for(let [name,line] of Object.entries(lines))button('modal',name,()=>{$('reply').textContent=line;say(name,line)})
+ Object.entries(lines).forEach(([name,line],i)=>button('modal',name,()=>{
+ let reply=landing?advice[i]:line
+ $('reply').textContent=traits[i]+' · Trust '+trust[i]+'/100. '+reply;say(name,reply)
+}))
  button('modal','Resume',resume,'prime')
  document.querySelector("dialog").showModal()
 }
-function jump(n){location.hash=n===2?'survey':'rescue';location.reload()}
+function jump(n){location.hash=n===3?'nightfall':n===2?'survey':'rescue';location.reload()}
 $('missions').onclick=()=>{
  dialog('Mission select','Starting a mission resets this flight.')
+ campaignMenu()
  button('modal','01 · The Silent Array',()=>jump(1))
  button('modal','02 · Echo Sounding',()=>jump(2),'prime')
 }
-const survey=location.hash==='#survey',sites=[],readings=[],period=[4,6,8][Math.floor(Math.random()*3)]
+const survey=location.hash==='#survey',sites=[],readings=[];let period=[4,6,8][Math.floor(Math.random()*3)]
 if(survey){
  peace=true;scanned=true
  document.querySelector('aside em').textContent='02  /  LACUNA'
@@ -420,4 +446,4 @@ function tune(n){
  finish(true)
 }
 
-view(0);if(survey)say('SEN','A repeating signal. Send ships to A, B and C to measure its period.');else say('SCIENCE • SEN','No response from the array, Captain. A scan will start the four-minute rescue window.');frame(last)
+function boot(){view(0);if(survey)say('SEN','A repeating signal. Send ships to A, B and C to measure its period.');else say('SCIENCE • SEN','No response from the array, Captain. A scan will start the four-minute rescue window.');initVoyage();frame(last)}

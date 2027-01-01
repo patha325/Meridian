@@ -1,31 +1,25 @@
-# Meridian 0.2 — The Silent Array
+# Meridian 0.3 · Nightfall
 
-Open index.html locally in a WebGL-enabled desktop browser. No server, npm install or external assets are needed. Run python build.py in this folder to package a standalone HTML copy. Three.js r160 is vendored under the MIT license in LICENSE-three.
+A single-player, offline starship command prototype. Open index.html with the adjacent files in a desktop WebGL browser or run `python build.py` and open Meridian-0.3.html on its own. No external servers are needed. Keep the same filename and browser profile for local saves. Some browsers restrict storage for file URLs. A stable local address via `python -m http.server 8000 --bind 127.0.0.1` is an alternative.
 
-## Playing
+## Command guide
 
-Scan the array to begin. Approach and issue an override at 20 km, or engage the drones. They automatically return fire inside 16 km. Once clear, move within 12 km and beam up the 42 researchers. Hold position for eight seconds. Engineering's medical profile doubles transport speed and increases range to 22 km. Tactical power disables transport until rerouted.
+- **Bridge (1)** — Walk with WASD, drag to look. Click the amber and blue consoles for helm and fleet. Turn around and click the chair or press F for senior staff. Walk aft to engineering or use Turbolift.
+- **Fleet (2)** — Drag to orbit and scroll to zoom. Click a ship or label, then click open space to move. Altitude buttons offset the destination. Commanding an escort separately breaks formation. Select a drone then Engage to concentrate fire. Automated weapons operate within 34 km. Guns targeting disarms a drone, Drive stops pursuit and Hull destroys it.
+- **Engineering (3)** — Click the core or use Power. Medical doubles transport speed and increases range to 22 km while disabling flagship guns. Tactical doubles firing rate and locks out transport. Balanced restores standard operation. Hull damage exposes a damaged panel beside the reactor until repaired. F and A show forward and aft shields.
+- **Helm (4)** — W/S thrust forward/backward, arrows or drag steer, A/D yaw, Z/X roll, J/L strafe, E/Q rise/dive on ship axes. R resets attitude. Thrust stops on release. The simulation volume extends 60 km along each direction from the origin. No collision model.
+- **Alerts** — Normal uses baseline damage and no passive recharge. Yellow restores 2 points per second to each 25-point shield bank. Red restores 1 per bank and boosts flagship shots from 15 to 21. Alert level is independent of permission to fire and engineering configuration.
+- **Audio** — Click or press a key to unlock the original score and effects. Toggle music, effects or impact shake separately. Reduced motion defaults to shake off. Space pauses.
+- **Save / load** — One manual checkpoint stores the current mission, ships, location, power, crew assignment and objectives. Campaign completion and trust are saved separately on first victory. Replay does not farm trust. New episodes start with a fresh ship. Conversations are scripted. Attitude and camera shake are visual only when taking hits.
 
-Use 1, 2, 3 and 4 to switch stations. Walk aft from the bridge with S to reach engineering. Drag to turn, WASD to walk. Space pauses. The ? button opens the field guide. A fresh mission resets the simulation.
+## Missions
 
-In Fleet, drag to orbit and scroll to zoom. Click a ship or its label, then click open space to move on its current plane. Use the altitude buttons to move vertically. Giving an escort a waypoint breaks formation. Select a drone then Engage to concentrate fire. Orders continue while walking the ship.
+1. **The Silent Array**. Scan to start the four-minute window. Approach and send the medical override within 20 km or fight. The drones defend the inner 16 km. Recover 42 researchers within 12 km for eight seconds or use Medical.
+2. **Echo Sounding**. Assign ships to three gold markers or use Course after each reading. Compare successive sample times in A/B/C order and tune the receiver. An incorrect attempt costs 20 seconds.
+3. **Nightfall**. Approach within 12 km, use the turbolift to Deck 3, walk forward to the transporter and press F. Sen saves the archive without delay, Vale opens the hatch and Orr bypasses the relay. Approach each glowing terminal within 2.3 m. Press F, decide whether to recover the archive and return to the extraction beacon.
 
 ## Development
 
-game.js contains procedural geometry, rendering, mission state, UI and simulation. The tick function advances movement, weapon cooldowns, repairs and transport. test.py uses Python Playwright and Chromium. Install with python -m pip install -r requirements-test.txt and python -m playwright install chromium. Set CHROMIUM to override the executable. Run python test.py Meridian-0.2.html to exercise the built copy. Tests accelerate the simulation via tick and write temporary screenshots to screenshots/.
+game.js runs the simulation, voyage.js adds deck interactions, command systems and persistence, and audio.js contains the original embedded MP3 assets and Web Audio cues. Three.js r160 is vendored under the MIT license in LICENSE-three.
 
-This is a one-mission prototype. Damage persists between views during play only. Crew dialogue is scripted, the sky is a fixed backdrop behind live ship geometry. There are no saved campaigns, ground missions or multiplayer.
-
-## 0.2 features
-
-On the bridge, Captain’s chair pauses play for scripted staff advice. The display tracks the array or a selected drone. Helm (4) follows Meridian from behind. W/S move forward and backward, A/D turn, Q/E lower and raise the ship. Release to stop. Manual input cancels Meridian’s waypoint. Weapons fire automatically during engagements. F and A show forward and aft shields. Turn to present a fresh shield bank. Engineering restores both banks.
-
-Cycle Target before engaging. Guns removes the ability to fire without damaging the hull. Drive stops pursuit, after which additional fire can hit the hull. Fleet labels mark disarmed ships SAFE and immobilised ones DRIFT. Disarm all three to unlock transport without destroying a drone.
-
-Missions restarts the simulation in the selected episode. In Echo Sounding, choose a friendly ship, click a gold marker, then assign another ship to the next marker. Alternatively, use the Course button repeatedly after each reading. All three ships can record samples. Sort the readings by marker, then tune the receiver to the interval between consecutive pulses. Each incorrect guess costs 20 seconds.
-
-Keyboard and mouse are recommended. Touch supports basic operations, but manual vertical flight uses the keyboard. Ships do not collide. Subsystem damage applies to drones and directional shielding to Meridian. The chair is accessed through the bridge command bar. There is no campaign persistence.
-
-## Continuous integration
-
-[GitHub Actions](https://github.com/patha325/Meridian/actions/workflows/test.yml) builds the standalone game on pushes and pull requests. The browser suite opens that file in Chromium, drives both missions and fails on uncaught page errors. Passing runs provide a Meridian-0.2 artifact containing the HTML file. Extract it and open it locally. A separate artifact contains screenshots for visual review.
+Install Python 3.12 and run `python -m pip install -r requirements-test.txt`, then `python -m playwright install chromium`. Run `python test.py Meridian-0.3.html` after building. Set CHROMIUM to override the browser executable. The tests use accelerated simulation and browser controls. GitHub Actions checks every push and pull request. Successful runs include a playable HTML artifact and browser screenshots.
