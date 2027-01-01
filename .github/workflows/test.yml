@@ -20,7 +20,7 @@ jobs:
           else
             python -m playwright install --with-deps chromium
           fi
-      - run: python -u test.py Meridian-0.4.html
+      - run: python -u test.py Meridian-0.5.html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -29,6 +29,6 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.4
-          path: Meridian-0.4.html
+          name: Meridian-0.5
+          path: Meridian-0.5.html
           if-no-files-found: error

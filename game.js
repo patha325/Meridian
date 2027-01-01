@@ -83,7 +83,7 @@ function ship(name,x,y,z,hostile=false,station=false){
  box(a,c,0,.41,-1.7,1,.05,.22,true)
  }
  let tag=document.createElement('button');tag.className='label';tag.style.color='#'+c.toString(16);$('labels').append(tag)
- let u={name,a,p:a.position,tag,hostile,station,hp:100,shield:hostile?20:50,cd:rand(),dest:null}
+ let u={name,a,p:a.position,tag,hostile,station,guns:40,drive:40,hp:100,shield:hostile?20:50,cd:rand(),dest:null}
  tag.onclick=()=>select(u);units.push(u);return u
 }
 const lead=ship('Meridian',0,0,23),left=ship('Kestrel',-15,2,17),right=ship('Tern',15,-1,17),base=ship('Array',0,0,-6,false,true)
@@ -105,8 +105,8 @@ function view(n,walk=false){
  actions()
 }
 function select(u){
- if(!alive(u)||u.guns===0)return
- if(u.station){if(survey||landing||expedition)return;approach();return}
+ if(!alive(u)||u.guns===0||u===units[capture])return
+ if(u.station){if(blockade)return closeHaven();if(survey||landing||expedition)return;approach();return}
  if(u.hostile){if(peace)return;focus=u;say('TACTICAL','Tracking '+u.name+'. Select Engage to authorise fire.')}
  else{selected=u;say('HELM',u.name+' selected. Tap open space to give a waypoint.')}
  actions()
@@ -118,7 +118,7 @@ function approach(){
  say('HELM','Setting course for transporter range. Escorts in close formation.');actions()
 }
 function scan(){
- if(survey||landing||expedition){phase=1;return}
+ if(blockade||survey||landing||expedition){phase=1;return}
  scanned=true;phase=1
  say('SCIENCE • SEN','The guard drones are replaying a quarantine order. We can transmit a medical override within 20 km, or disable them.')
  actions()
@@ -150,13 +150,18 @@ function actions(){
  if(mode>=4)return roomActions()
  $('orders').replaceChildren()
  const add=(name,fn,prime=false)=>button('orders',name,fn,prime?'prime':'')
- if(!scanned&&threat())add('Scan array',scan,true)
+ if(!blockade&&!scanned&&threat())add('Scan array',scan,true)
  if(mode===1){
- add('Select '+(selected===lead?'Kestrel':selected===left?'Tern':'Meridian'),()=>select(allies[(allies.indexOf(selected)+1)%3]))
+ const live=allies.filter(alive),nextAlly=live[(live.indexOf(selected)+1)%live.length]
+ add('Select '+nextAlly.name,()=>select(nextAlly))
  for(let i of [-1,1])add(i<0?'−5 km':'+5 km',()=>{let p=(selected.dest||selected.p).clone();p.y=clamp(p.y+i*5,-15,15);selected.dest=p;if(selected!==lead)formation=false})
  add(formation?'Break formation':'Regroup',()=>{formation=!formation;actions()})
  }
  if(mode===0)add('Captain’s chair',talk)
+ if(mode===3&&!piloting)add('Camera · '+angles[cameraMode],cycleCamera)
+ if(mode===1||blockade)add('Formation · '+patterns[pattern],cyclePattern)
+ if((blockade||episode()===1)&&threat())add('Torpedo ×'+ammo,launchTorpedo)
+ if(blockade){battleActions(add);return}
  if(expedition){sectorActions(add);return}
  if(landing){landingCommands(add);return}
  if(survey){
@@ -180,7 +185,7 @@ function actions(){
 function dialog(title,txt,end=false){
  paused=true;keys={};$('modal').innerHTML='<em>MERIDIAN &nbsp; / &nbsp; COMMAND LOG</em><h1>'+title+'</h1>'+txt+'<p></p>'
  if(!end)button('modal','Resume',resume,'prime')
- if(end&&won)button('modal',expedition?'Return to Array':landing?'Continue to Far Tide':survey?'Continue to Nightfall':'Play Echo Sounding',()=>jump(expedition?1:landing?4:survey?3:2),'prime')
+ if(end&&won)button('modal',blockade?'Return to Array':expedition?'Continue to Glass Passage':landing?'Continue to Far Tide':survey?'Continue to Nightfall':'Play Echo Sounding',()=>jump(blockade?1:expedition?5:landing?4:survey?3:2),'prime')
  button('modal',end?'Replay mission':'Restart',()=>location.reload())
  $('modal').showModal()
 }
@@ -191,27 +196,29 @@ $('help').onclick=()=>dialog('The Silent Array','Recover 42 researchers before t
 function finish(win){
  ended=true;won=win
  if(win)completeEpisode()
+ if(blockade)return battleEnd(win)
  if(expedition)return dialog(win?'Far Tide charted':'Survey window closed',win?'Three field stations recovered. '+(preserved?'The colony remains undisturbed.':'A geological sample is aboard.')+'<p>Shipyard access updated.</p>':'The next stellar flare made surface work impossible.',true)
  if(landing)return dialog(win?'Nightfall evacuated':'Signal lost',win?'All 17 survivors aboard. '+(archive?'The archive is intact.':'The archive was sacrificed to power the beacon.')+'<p>Officer trust · '+trust.join(' / ')+'</p>':'The station collapsed before extraction.',true)
  if(survey)return dialog(win?'Signal resolved':'Signal lost',win?'Your survey isolated a '+period+' second beacon. The fleet has charted a safe corridor.<p>'+readings.join(' / ')+'</p>':'The observation window closed.',true)
  dialog(win?'42 lives saved':lead.hp<=0?'Meridian lost':'Array offline',
  (win?(peace?'The medical override opened a safe corridor.':'The escort cleared the evacuation route.'):'The rescue window closed.')+'<p>Elapsed time &nbsp; '+Math.ceil(elapsed)+' s<br>Flagship hull &nbsp; '+Math.ceil(lead.hp)+'%<br>Escorts returning &nbsp; '+[left,right].filter(alive).length+' / 2<br>Drones disabled &nbsp; '+foes.filter(x=>!alive(x)).length+' / 3</p>'+ (win&&peace&&!foes.some(x=>!alive(x))?'Commendation for peaceful resolution.':''),true)
 }
-function fire(u,t){
+function fire(u,t,warhead=false,aim=subsystem){
  if(t===lead)sfx(4);else if(u===lead)sfx(3)
- let line=new T.Line(new T.BufferGeometry().setFromPoints([u.p,t.p]),new T.LineBasicMaterial({color:u.hostile?red:ice}))
- space.add(line);beams.push({line,ttl:.23})
- let damage=u.hostile?8:u===lead?[15,15,21][condition]:9
+ if(!warhead){let line=new T.Line(new T.BufferGeometry().setFromPoints([u.p,t.p]),new T.LineBasicMaterial({color:u.hostile?red:ice}))
+ space.add(line);beams.push({line,ttl:.23})}
+ let damage=warhead?48:u.hostile?8:u===lead?[15,15,21][condition]:9
  if(u===lead)damage*=gunFactor()
  let front=t===lead&&u.p.clone().sub(t.p).dot(new V(0,0,-1).applyQuaternion(t.a.quaternion))>=0
  let absorbed=Math.min(damage,t===lead?(front?fore:aft):t.shield)
  if(t===lead){if(front)fore-=absorbed;else aft-=absorbed;impact=damage>absorbed?.56:.34}
  t.shield-=absorbed;damage-=absorbed
- if(t.hostile&&subsystem!=='Hull'){
- let key=subsystem==='Guns'?'guns':'drive'
+ flash(t,u,absorbed,damage)
+ if(t.hostile&&aim!=='Hull'){
+ let key=aim==='Guns'?'guns':'drive'
  if(t[key]>0){
  t[key]=Math.max(0,t[key]-damage)
- if(!t[key]){say('VALE',t.name+' '+subsystem.toLowerCase()+' disabled.');if(focus===t)focus=null}
+ if(!t[key]){say('VALE',t.name+' '+aim.toLowerCase()+' disabled.');if(focus===t)focus=null}
  return
  }
  }
@@ -234,18 +241,18 @@ function tick(dt){
  }
  impact=Math.max(0,impact-dt);boost-=dt;patch-=dt
  if(repair>0){lead.hp=Math.min(100,lead.hp+dt*7);repair-=dt}
- if(phase&&!alert&&threat()&&allies.some(u=>alive(u)&&ranges(u)<16)){engage();say('VALE','Defence perimeter breached. Returning fire.')}
+ if(!blockade&&phase&&!alert&&threat()&&allies.some(u=>alive(u)&&ranges(u)<16)){engage();say('VALE','Defence perimeter breached. Returning fire.')}
  for(let u of units){
  if(!alive(u)||u.station)continue
  let dest=u.dest,target=null
- if(formation&&(u===left||u===right))dest=lead.p.clone().add(new V(u===left?-12:12,u===left?2:-1,-4))
+ if(formation&&u!==lead&&!u.hostile)dest=escortPoint(u)
  if(alert&&u.guns>0){
- let options=(u.hostile?allies:foes).filter(x=>alive(x)&&x.guns>0).sort((a,b)=>a.p.distanceTo(u.p)-b.p.distanceTo(u.p))
- target=!u.hostile&&focus&&alive(focus)?focus:options[0]
+ let options=(u.hostile?allies:foes).filter(x=>alive(x)&&x.guns>0&&x!==units[capture]).sort((a,b)=>a.p.distanceTo(u.p)-b.p.distanceTo(u.p))
+ target=chooseTarget(u,options)
  if(target){
  let d=u.p.distanceTo(target.p)
- if(u.hostile&&u.drive&&d>21)dest=target.p
- if(!(u===lead&&systems.guns<=0)&&!(u===lead&&power==='Medical')&&d<34&&(u.cd-=dt)<=0){fire(u,target);u.cd=u.hostile?2.4:u===lead&&power==='Tactical'?.775:1.55}
+ if(u.hostile&&u.drive)dest=enemyCourse(u,target,d)
+ if(!(u===lead&&systems.guns<=0)&&!(u===lead&&power==='Medical')&&d<34&&(u.cd-=dt)<=0){fire(u,target);u.cd=(blockade?2:1)*(u.hostile?2.4:u===lead&&power==='Tactical'?.775:1.55)}
  }
  }
  if(dest){
@@ -254,10 +261,12 @@ function tick(dt){
  else if(u.dest){u.dest=null;actions()}
  }else if(target&&(u!==lead||mode!==3))u.a.quaternion.setFromUnitVectors(new V(0,0,-1),target.p.clone().sub(u.p).normalize())
  }
+ updateCombat(dt)
+ if(ended)return
  if(survey)collect()
  if(!alive(lead))return finish(false)
- if(alert&&!threat()){alert=false;phase=3;say('VALE','Defences neutralised. Ready for evacuation.');actions()}
- if(rescue&&power!=='Tactical'&&ranges(lead)<=radius()){rescue+=dt*(power==='Medical'?2:1);if(rescue>=8)return finish(true)}
+ if(!blockade&&alert&&!threat()){alert=false;phase=3;say('VALE','Defences neutralised. Ready for evacuation.');actions()}
+ if(!blockade&&rescue&&power!=='Tactical'&&ranges(lead)<=radius()){rescue+=dt*(power==='Medical'?2:1);if(rescue>=8)return finish(true)}
  for(let i=beams.length-1;i>=0;i--){let b=beams[i];if((b.ttl-=dt)<0){space.remove(b.line);b.line.geometry.dispose();b.line.material.dispose();beams.splice(i,1)}}
 }
 const ray=new T.Raycaster(),cursor=new T.Vector2(),surface=$('scene')
@@ -289,6 +298,8 @@ onkeydown=e=>{
  let k=e.key.toLowerCase();if(e.target.tagName==='INPUT')return;if(k===' '){e.preventDefault();if(!e.repeat)paused?resume():$('pause').click();return}
  if(paused||warping)return
  if(k==='f'&&!e.repeat)interact()
+ if(k==='c'&&!e.repeat&&mode===3&&!piloting)cycleCamera()
+ if(k==='t'&&!e.repeat&&(blockade||episode()===1))launchTorpedo()
  if(k.startsWith('arrow'))e.preventDefault()
  keys[k]=true;if(['1','2','3','4'].includes(k))view(+k-1)
 }
@@ -316,8 +327,17 @@ function drawMap(){
  for(let s of sites)if(!s.done){
  let p=s.p.clone().project(map);s.tag.textContent=s.id+' · '+s.p.y+' km';s.tag.style.left=(p.x+1)*50+'%';s.tag.style.top=(1-p.y)*50+'%'
  }
+ const placed=[]
  for(let u of units.filter(alive)){
- let p=u.p.clone().project(map);u.tag.style.left=(p.x+1)*50+'%';u.tag.style.top='calc('+((1-p.y)*50)+'% + 15px)'
+ let p=u.p.clone().project(map);const x=(p.x+1)*innerWidth/2
+ let y=(1-p.y)*innerHeight/2+13
+ if(blockade){
+ const limit=innerHeight-document.querySelector('footer').offsetHeight-24
+ y=Math.min(y,limit)
+ while(placed.some(q=>Math.abs(x-q.x)<106&&Math.abs(y-q.y)<22))y-=23
+ placed.push({x,y})
+ }
+ u.tag.style.left=x+'px';u.tag.style.top=y+'px'
  u.tag.textContent=(selected===u?'◆ ':focus===u?'◎ ':'')+u.name+(u.station?'':!u.guns?' SAFE':!u.drive?' DRIFT':' '+Math.ceil(u.hp)+'%')
  }
 }
@@ -335,7 +355,7 @@ let last=performance.now(),next=0
 function frame(now){
  let dt=Math.min(.25,(now-last)/1000);last=now
  if(!paused){tick(dt);if(mode===0||mode===2)walk(dt);else if(mode>=4)walkRoom(dt)}
- if(now>next){hud();voyageHud();next=now+120}
+ if(now>next){hud();voyageHud();combatHud();next=now+120}
  updateDeck(now);animateWatch(dt)
  if(mode===1)drawMap()
  else if(mode===3)outside(false)
@@ -353,7 +373,7 @@ box(seat,steel,0,1.33,.54,1.26,1.34,.21)
 for(let i of [-1,1]){box(seat,steel,.74*i,1,0,.22,.52,1.13);box(seat,ice,.74*i,1.27,-.23,.14,.02,.48,true)}
 let subsystem='Hull',fore=25,aft=25,impact=0
 for(let u of [...allies,...foes]){
- u.guns=40;u.drive=40
+
  const a=u.a,col=u.hostile?red:ice
  let prow=mesh(a,new T.ConeGeometry(.92,2.7,6),u.hostile?0xba5949:0x9eb7cc,0,0,-2.4)
  prow.rotation.x=-pi/2;prow.scale.z=.52
@@ -378,6 +398,7 @@ function outside(bridge){
   optic.up.set(0,1,0).applyQuaternion(lead.a.quaternion);optic.position.copy(lead.p).addScaledVector(fwd,-15).addScaledVector(optic.up,5)
   optic.lookAt(lead.p.clone().addScaledVector(fwd,9))
  }
+ if(!bridge&&!piloting)cameraShot()
  renderer.render(space,optic)
  if(bridge){renderer.setRenderTarget(null);space.background=null}
  grid.visible=marker.visible=true;lead.a.visible=!piloting
@@ -413,7 +434,7 @@ function talk(){
  button('modal','Resume',resume,'prime')
  document.querySelector("dialog").showModal()
 }
-function jump(n){location.hash=n===4?'tide':n===3?'nightfall':n===2?'survey':'rescue';location.reload()}
+function jump(n){location.hash=n===5?'passage':n===4?'tide':n===3?'nightfall':n===2?'survey':'rescue';location.reload()}
 $('missions').onclick=()=>{
  dialog('Mission select','Starting a mission resets this flight.')
  campaignMenu()

@@ -179,22 +179,23 @@ function voyageHud(){
 }
 const slot='meridian-03-save',career='meridian-03-crew'
 let record={done:[],trust:[50,50,50]}
-function episode(){return expedition?4:landing?3:survey?2:1}
+function episode(){return blockade?5: expedition?4:landing?3:survey?2:1}
 function completeEpisode(){
  if(record.done.includes(episode()))return
  record.done.push(episode())
- let gains=expedition?(preserved?[10,5,2]:[2,4,10]):landing?[archive?10:0,archive?2:8,4]:survey?[10,2,4]:peace?[6,4,3]:[1,8,4]
+ let gains=blockade?(peace?[8,6,3]:[2,10,5]):expedition?(preserved?[10,5,2]:[2,4,10]):landing?[archive?10:0,archive?2:8,4]:survey?[10,2,4]:peace?[6,4,3]:[1,8,4]
  if(landing)gains[partner]+=6
  trust=trust.map((x,i)=>Math.min(100,x+gains[i]));record.trust=trust
  try{localStorage.setItem(career,JSON.stringify(record))}catch{say('OPS','Storage unavailable. Campaign progress is temporary.')}
 }
 function campaignMenu(){
+ button('modal','05 · Glass Passage',()=>jump(5),'prime')
  button('modal','04 · Far Tide',()=>jump(4),'prime')
  button('modal','03 · Nightfall',()=>jump(3))
- $('modal').insertAdjacentHTML('beforeend','<p>Completed '+record.done.length+' / 4 · Trust<br>'+traits.map((t,i)=>t+' '+trust[i]).join('<br>')+'</p>')
+ $('modal').insertAdjacentHTML('beforeend','<p>Completed '+record.done.length+' / 5 · Trust<br>'+traits.map((t,i)=>t+' '+trust[i]).join('<br>')+'</p>')
 }
 function snapshot(){
- return {sector:sectorSave(),episode:episode(),condition,mode,awayStep,archive,partner,yaw,pitch,pos:cam.position.toArray(),period,readings,done:sites.map(s=>s.done),focus:units.indexOf(focus),selected:units.indexOf(selected),
+ return {combat:combatSave(),sector:sectorSave(),episode:episode(),condition,mode,awayStep,archive,partner,yaw,pitch,pos:cam.position.toArray(),period,readings,done:sites.map(s=>s.done),focus:units.indexOf(focus),selected:units.indexOf(selected),
  state:[phase,elapsed,alert,scanned,peace,rescue,boost,patch,repair,formation,power,fore,aft,subsystem],
  ships:units.map(u=>({p:u.p.toArray(),q:u.a.quaternion.toArray(),d:u.dest?.toArray(),hp:u.hp,shield:u.shield,cd:u.cd,guns:u.guns,drive:u.drive}))}
 }
@@ -209,7 +210,7 @@ function restore(v){
  readings.splice(0,readings.length,...v.readings)
  sites.forEach((s,i)=>{s.done=v.done[i];s.orb.visible=!s.done;s.tag.hidden=s.done})
  partner=v.partner;archive=v.archive;awayStep=v.awayStep
- loadSector(v.sector);if(!onGround)view(v.mode);cam.position.fromArray(v.pos);yaw=v.yaw;pitch=v.pitch;setAlert(v.condition,true)
+ restoreCombat(v.combat);loadSector(v.sector);if(!onGround)view(v.mode);cam.position.fromArray(v.pos);yaw=v.yaw;pitch=v.pitch;setAlert(v.condition,true)
  say('OPS','Flight restored.')
 }
 $('save').onclick=()=>{
@@ -221,6 +222,7 @@ $('save').onclick=()=>{
  }catch{resume();say('OPS','No accessible saved flight.')}})
 }
 function initVoyage(){
+ prepareBattle()
  setAlert(0,true)
  if(landing){
  peace=scanned=true

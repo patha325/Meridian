@@ -39,6 +39,7 @@ for(let x of [-1,1]){
  mesh(research,new T.TorusGeometry(.56,.07,8,24),gold,x,1.7,.7,true)
 }
 function officerReport(i,fallback){
+ if(blockade)return ['Inspect Haven from within 20 km. Her transponder is broadcasting a false weapons signature.','Engage only if necessary. Disarm three vessels to demand surrender.','Send security to intercept boarders. Seal the bulkhead first if they are near the core.'][i]
  let lines=expedition?['The relay holds the coordinates to Nacre. Scan it within 12 km.','Enter the green gate under shuttle power. Use the autopilot if visibility drops.','A warp jump stresses the drive. Assign repairs before the next jump.']:['','','']
  if(i===2&&kits.some(k=>systems[k]<100))lines[2]='Damage report: '+kits.map(k=>k+' '+Math.round(systems[k])+'%').join(', ')+'. Use Shipyard for repairs.'
  if(i===1&&alert)lines[1]='Under fire. '+(fore<aft?'Turn our stern toward them.':'Keep the bow facing them.')+' Red alert increases firepower.'
@@ -274,4 +275,4 @@ function setupSector(){
  $('help').onclick=()=>dialog('Far Tide','Warp to Cygnus Relay and scan within 12 km. Warp to Nacre and fly the shuttle to the landing gate. Investigate three field stations on foot before the four-minute window closes. Each jump stresses the drive. Use Shipyard to repair it.')
  arrive(0,true);say('SEN','An unknown pulse is crossing the sector. Plot a jump to Cygnus Relay.')
 }
-boot()
+
