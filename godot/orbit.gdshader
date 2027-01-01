@@ -20,9 +20,13 @@ float clouds(vec2 p){
 }
 void sky(){
  vec3 d=EYEDIR;
- vec2 p=d.xy/max(.2,-d.z);
- float s=hash(floor(p*480.));
- vec3 c=vec3(.003,.011,.029)+vec3(.005,.033,.052)*noise2(p*7.)+step(.998,s)*vec3(.65);
+ // Sample a fixed sky in all flight directions. Project the planet only
+ // once, with the stereographic pole behind the viewer at bridge start.
+ vec3 cell=floor(d*480.);
+ float s=hash(cell.xy+cell.z*vec2(17.,31.));
+ vec3 c=vec3(.003,.011,.029)+vec3(.005,.033,.052)*noise2((d.xy+d.z*.5)*7.)+step(.998,s)*vec3(.65);
+ if(d.z<.8){
+ vec2 p=2.*d.xy/(1.-d.z);
  vec2 m=(p-vec2(.445,.132))/.043;
  if(length(m)<1.){
   float lit=dot(vec3(m,sqrt(1.-dot(m,m))),normalize(vec3(-.84,.5,-.4)));
@@ -31,12 +35,13 @@ void sky(){
  vec2 v=p-vec2(-.28,-2.3);
  float h=length(v)-2.36;
  if(h<0.){
-  vec2 q=vec2(p.x*8.+TIME*.008,sqrt(-h)*14.);
+  vec2 q=vec2(p.x*5.+TIME*.008,sqrt(-h)*9.);
   float a=clouds(q),b=clouds(q*3.1+vec2(3.*a,a));
   c=mix(vec3(.005,.048,.12),vec3(.018,.45,.53),smoothstep(.26,.67,a));
   c=mix(c,vec3(.85,.96,1.),smoothstep(.53,.73,b+.07*sin(q.y+6.*a)));
   c*=clamp(.84-.57*p.x,.14,1.);
  }
  c+=vec3(.21,.76,1.)*exp(-abs(h)*73.)+vec3(.045,.15,.23)*exp(-abs(h)*20.);
+ }
  COLOR=c;
 }
