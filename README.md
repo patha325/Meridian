@@ -1,6 +1,6 @@
-# Meridian 0.3 · Nightfall
+# Meridian 0.4 · Far Tide
 
-A single-player, offline starship command prototype. Open index.html with the adjacent files in a desktop WebGL browser or run `python build.py` and open Meridian-0.3.html on its own. No external servers are needed. Keep the same filename and browser profile for local saves. Some browsers restrict storage for file URLs. A stable local address via `python -m http.server 8000 --bind 127.0.0.1` is an alternative.
+A single-player, offline starship command prototype. Open index.html with the adjacent files in a desktop WebGL browser or run `python build.py` and open Meridian-0.4.html on its own. No external servers are needed. Keep the same filename and browser profile for local saves. Some browsers restrict storage for file URLs. A stable local address via `python -m http.server 8000 --bind 127.0.0.1` is an alternative.
 
 ## Command guide
 
@@ -18,8 +18,20 @@ A single-player, offline starship command prototype. Open index.html with the ad
 2. **Echo Sounding**. Assign ships to three gold markers or use Course after each reading. Compare successive sample times in A/B/C order and tune the receiver. An incorrect attempt costs 20 seconds.
 3. **Nightfall**. Approach within 12 km, use the turbolift to Deck 3, walk forward to the transporter and press F. Sen saves the archive without delay, Vale opens the hatch and Orr bypasses the relay. Approach each glowing terminal within 2.3 m. Press F, decide whether to recover the archive and return to the extraction beacon.
 
+4. **Far Tide**. Open Missions and start episode 04. Plot a jump from Port Iris to Cygnus Relay via Sector map. Approach within 12 km and scan to unlock Nacre. Warp there and launch the shuttle. Use W or Gate autopilot to reach the green landing gate, then Land within 4 km. Walk to each illuminated instrument and press F within 2.5 m. Decide whether to remove a sample. Your choice changes crew trust. The survey is limited to one basin and three instruments.
+
+## Shipyard and engineering
+
+The Explorer is the baseline. The Interceptor gains 24% speed and 20% weapon damage. Research vessels have 50% faster passive shield recharge at the cost of 12% speed. Refit before starting the mission clock. First mission completion unlocks a choice of one persistent upgrade for propulsion (+30%), passive shield recharge (+50%) or weapons (+20%). Loadouts persist in the existing campaign profile. Old manual saves remain readable with defaults for missing fields.
+
+Each warp jump costs 20 drive integrity. Incoming hull damage cycles through drive, shield and gun banks. A damaged drive slows the ship. Shield damage slows passive recharge. Guns below 50% lose firepower and stop firing at zero. Open Shipyard to assign one repair team to one subsystem at a time. Teams restore ten points per second and can be reassigned. The animated watchkeepers patrol the ship and one moves toward engineering during repairs.
+
+## Optional local briefings
+
+Select Captain’s chair → Local AI briefing, enter the name of a model installed in your local Ollama instance and press Ask first officer. This sends the mission title, alert level and hull percentage to the loopback generate endpoint only on request. The model cannot issue orders or change the simulation. Browser origin policies or an unavailable model may prevent a response. Built-in officer dialogue remains available offline. Automated tests use a mocked response.
+
 ## Development
 
-game.js runs the simulation, voyage.js adds deck interactions, command systems and persistence, and audio.js contains the original embedded MP3 assets and Web Audio cues. Three.js r160 is vendored under the MIT license in LICENSE-three.
+game.js runs the simulation, voyage.js adds deck interactions, command systems and persistence, sector.js implements Far Tide, ship systems and crew movement, and audio.js contains the original embedded MP3 assets and Web Audio cues. Three.js r160 is vendored under the MIT license in LICENSE-three.
 
-Install Python 3.12 and run `python -m pip install -r requirements-test.txt`, then `python -m playwright install chromium`. Run `python test.py Meridian-0.3.html` after building. Set CHROMIUM to override the browser executable. The tests use accelerated simulation and browser controls. GitHub Actions checks every push and pull request. Successful runs include a playable HTML artifact and browser screenshots.
+Install Python 3.12 and run `python -m pip install -r requirements-test.txt`, then `python -m playwright install chromium`. Run `python test.py Meridian-0.4.html` after building. Set CHROMIUM to override the browser executable. The tests use accelerated simulation and browser controls. GitHub Actions checks every push and pull request. Successful runs include a playable HTML artifact and browser screenshots.

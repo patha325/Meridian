@@ -65,6 +65,7 @@ hotspot(core,'Power distribution',powerMenu)
 hotspot(screen(deck,1.4,1.5,5.25,.61,.8,gold),'Turbolift',liftMenu)
 function pickConsole(e){
  ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam)
+ if(onGround)return
  if(mode>=4){if(ray.intersectObject(targetNode,true).length)interact();return}
  let hit=consoles.map(c=>[c,ray.intersectObject(c.obj,true)[0]?.distance??Infinity]).sort((a,b)=>a[1]-b[1])[0]
  if(hit[1]<8)hit[0].fn()
@@ -104,7 +105,7 @@ function positionNode(){
  plating.material.color.setHex(mode===4?0x193953:0x433340)
 }
 function roomView(n){
- if(mode===5&&n!==5)return
+ if(onGround||mode===5&&n!==5)return
  mode=n;cam.position.set(0,1.75,7.6);yaw=0;pitch=-.11;keys={}
  $('labels').hidden=true;$('pad').hidden=false;$('pad').style.visibility='visible'
  $('nav').replaceChildren()
@@ -118,6 +119,7 @@ function roomActions(){
  $('hint').textContent='Walk with WASD · Drag to turn · Reach the glowing terminal and press F'
 }
 function walkRoom(dt){
+ if(onGround)return roam(dt)
  let v=new V(+!!keys.d-!!keys.a,0,+!!keys.s-!!keys.w)
  yaw+=(+!!keys.arrowleft-!!keys.arrowright)*dt*1.7
  cam.position.addScaledVector(v.normalize().applyAxisAngle(new V(0,1,0),yaw),dt*4)
@@ -125,6 +127,7 @@ function walkRoom(dt){
  cam.rotation.set(pitch,yaw,0,'YXZ')
 }
 function liftMenu(){
+ if(piloting||warping)return
  if(mode===5)return say('OPS','Complete extraction at the beacon first.')
  dialog('Turbolift','Select a deck.')
  ;['Deck 1 · Bridge','Deck 2 · Engineering','Deck 3 · Transport'].forEach((t,i)=>button('modal',t,()=>{resume();view([0,2,4][i])}))
@@ -137,6 +140,7 @@ function landingCommands(add){
  $('hint').textContent='Reach Nightfall · Transport from Deck 3 · Field team must return before collapse'
 }
 function interact(){
+ if(onGround)return sampleSite()
  if(mode<4){if(mode===0)talk();else if(mode===2)powerMenu();return}
  if(Math.hypot(cam.position.x-targetNode.position.x,cam.position.z-targetNode.position.z)>2.3)return say('OPS','Move within 2.3 m of the terminal.')
  if(mode===4){
@@ -164,6 +168,7 @@ function advance(){
  say('OPS',tasks[awayStep]+'. Follow the distance readout.')
 }
 function voyageHud(){
+ if(expedition)return sectorHud()
  $('flight').innerHTML=mode===3?'<b>＋</b><br>ALT '+lead.p.y.toFixed(1)+' km':''
  if(landing)$('goal').textContent=mode===5?tasks[awayStep]:ranges(lead)>12?'Approach Nightfall within 12 km.':'Beam down from the transporter on Deck 3.'
  if(mode>=4){
@@ -174,21 +179,22 @@ function voyageHud(){
 }
 const slot='meridian-03-save',career='meridian-03-crew'
 let record={done:[],trust:[50,50,50]}
-function episode(){return landing?3:survey?2:1}
+function episode(){return expedition?4:landing?3:survey?2:1}
 function completeEpisode(){
  if(record.done.includes(episode()))return
  record.done.push(episode())
- let gains=landing?[archive?10:0,archive?2:8,4]:survey?[10,2,4]:peace?[6,4,3]:[1,8,4]
+ let gains=expedition?(preserved?[10,5,2]:[2,4,10]):landing?[archive?10:0,archive?2:8,4]:survey?[10,2,4]:peace?[6,4,3]:[1,8,4]
  if(landing)gains[partner]+=6
  trust=trust.map((x,i)=>Math.min(100,x+gains[i]));record.trust=trust
  try{localStorage.setItem(career,JSON.stringify(record))}catch{say('OPS','Storage unavailable. Campaign progress is temporary.')}
 }
 function campaignMenu(){
+ button('modal','04 · Far Tide',()=>jump(4),'prime')
  button('modal','03 · Nightfall',()=>jump(3))
- $('modal').insertAdjacentHTML('beforeend','<p>Completed '+record.done.length+' / 3 · Trust<br>'+traits.map((t,i)=>t+' '+trust[i]).join('<br>')+'</p>')
+ $('modal').insertAdjacentHTML('beforeend','<p>Completed '+record.done.length+' / 4 · Trust<br>'+traits.map((t,i)=>t+' '+trust[i]).join('<br>')+'</p>')
 }
 function snapshot(){
- return {episode:episode(),condition,mode,awayStep,archive,partner,yaw,pitch,pos:cam.position.toArray(),period,readings,done:sites.map(s=>s.done),focus:units.indexOf(focus),selected:units.indexOf(selected),
+ return {sector:sectorSave(),episode:episode(),condition,mode,awayStep,archive,partner,yaw,pitch,pos:cam.position.toArray(),period,readings,done:sites.map(s=>s.done),focus:units.indexOf(focus),selected:units.indexOf(selected),
  state:[phase,elapsed,alert,scanned,peace,rescue,boost,patch,repair,formation,power,fore,aft,subsystem],
  ships:units.map(u=>({p:u.p.toArray(),q:u.a.quaternion.toArray(),d:u.dest?.toArray(),hp:u.hp,shield:u.shield,cd:u.cd,guns:u.guns,drive:u.drive}))}
 }
@@ -203,7 +209,7 @@ function restore(v){
  readings.splice(0,readings.length,...v.readings)
  sites.forEach((s,i)=>{s.done=v.done[i];s.orb.visible=!s.done;s.tag.hidden=s.done})
  partner=v.partner;archive=v.archive;awayStep=v.awayStep
- view(v.mode);cam.position.fromArray(v.pos);yaw=v.yaw;pitch=v.pitch;setAlert(v.condition,true)
+ loadSector(v.sector);if(!onGround)view(v.mode);cam.position.fromArray(v.pos);yaw=v.yaw;pitch=v.pitch;setAlert(v.condition,true)
  say('OPS','Flight restored.')
 }
 $('save').onclick=()=>{
@@ -228,7 +234,7 @@ function initVoyage(){
  }
  try{
  record=JSON.parse(localStorage.getItem(career))||record;trust=record.trust
- if(sessionStorage.getItem(slot)){sessionStorage.removeItem(slot);restore(JSON.parse(localStorage.getItem(slot)))}
+ setupSector();if(sessionStorage.getItem(slot)){sessionStorage.removeItem(slot);restore(JSON.parse(localStorage.getItem(slot)))}
  }catch{say('OPS','Browser storage unavailable. Check your save settings.')}
 }
-boot()
+
