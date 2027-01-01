@@ -13,7 +13,13 @@ jobs:
           python-version: '3.12'
       - run: python build.py
       - run: python -m pip install -r requirements-test.txt
-      - run: python -m playwright install --with-deps chromium
+      - name: Locate Chrome or install Chromium
+        run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROMIUM=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            python -m playwright install --with-deps chromium
+          fi
       - run: python -u test.py Meridian-0.2.html
       - uses: actions/upload-artifact@v4
         if: always()
