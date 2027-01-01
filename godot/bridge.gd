@@ -1,0 +1,417 @@
+extends Node3D
+
+const WHITE = Color("e6e9e9")
+const INK = Color("122133")
+const GOLD = Color("d8a364")
+const ICE = Color("6cf3ff")
+const LIGHT = Color("ffdb9c")
+const FLOOR = Color("34404f")
+var camera := Camera3D.new()
+var materials := {}
+var crew: Array[Node3D] = []
+var status_lights: Array[MeshInstance3D] = []
+var seated := false
+var stage := 0
+var trust := 50
+var evidence := false
+var opinion := false
+var ending := ""
+var elapsed := 0.0
+var pitch := 0.0
+var yaw := 0.0
+var hud := CanvasLayer.new()
+var prompt := Label.new()
+var title := Label.new()
+var dialogue := PanelContainer.new()
+var options := VBoxContainer.new()
+var portrait := TextureRect.new()
+var station := ""
+var choice_list: Array = []
+var red := false
+
+func finish_material(c: Color, glow: bool) -> StandardMaterial3D:
+ var k = str(c)+str(glow)
+ if materials.has(k): return materials[k]
+ var m := StandardMaterial3D.new()
+ m.albedo_color = c
+ m.roughness = 0.34
+ m.metallic = 0.45 if c == GOLD else 0.12
+ m.emission_enabled = glow
+ m.emission = c
+ m.emission_energy_multiplier = 1.25
+ materials[k]=m
+ return m
+
+func place(parent: Node3D, shape: Mesh, pos: Vector3, color: Color, glow=false) -> MeshInstance3D:
+ var obj := MeshInstance3D.new()
+ obj.mesh=shape
+ obj.material_override=finish_material(color,glow)
+ obj.position=pos
+ parent.add_child(obj)
+ return obj
+
+func box(parent,pos,size,c,lit=false) -> MeshInstance3D:
+ var b:=BoxMesh.new()
+ b.size=size
+ return place(parent,b,pos,c,lit)
+
+func oval(parent,pos,size,c,lit=false) -> MeshInstance3D:
+ var s:=SphereMesh.new()
+ s.radial_segments=24
+ s.rings=12
+ var o:=place(parent,s,pos,c,lit)
+ o.scale=size
+ return o
+
+func drum(parent,y,r,h,c,top=1.0) -> MeshInstance3D:
+ var b:=CylinderMesh.new()
+ b.radial_segments=64
+ b.top_radius=r*top
+ b.bottom_radius=r
+ b.height=h
+ return place(parent,b,Vector3(0,y,0),c)
+
+func ring(parent,y,r,width,c,lit=false) -> MeshInstance3D:
+ var t:=TorusMesh.new()
+ t.inner_radius=r-width
+ t.outer_radius=r+width
+ t.rings=96
+ t.ring_segments=8
+ return place(parent,t,Vector3(0,y,0),c,lit)
+
+func group(parent,pos) -> Node3D:
+ var g:=Node3D.new()
+ parent.add_child(g)
+ g.position=pos
+ return g
+
+func chair(pos:Vector3):
+ var g=group(self,pos)
+ drum(g,.23,.22,.46,FLOOR)
+ oval(g,Vector3(0,.52,0),Vector3(1.05,.29,.88),INK)
+ oval(g,Vector3(0,.96,.29),Vector3(.97,1.25,.32),WHITE).rotation.x=.13
+ oval(g,Vector3(0,1.04,.34),Vector3(.89,1.13,.3),INK).rotation.x=.13
+ for side in [-1,1]:
+  var arm=Vector3(side*.5,.82,0)
+  oval(g,arm,Vector3(.24,.28,1.02),WHITE)
+  box(g,arm+Vector3(0,.13,-.1),Vector3(.15,.024,.42),INK)
+  for n in range(4):
+   box(g,arm+Vector3(0,.15,-.1-n*.056),Vector3(.1,.01,.019),ICE,true)
+ ring(g,1.24,.088,.012,LIGHT,true).rotation.x=PI/2
+ g.get_child(-1).position.z=.54
+
+func officer(pos:Vector3,side:int):
+ var g=group(self,pos)
+ crew.append(g)
+ oval(g,Vector3(0,1.04,0),Vector3(.64,.83,.43),WHITE)
+ oval(g,Vector3(0,1.3,0),Vector3(.71,.22,.43),Color("146a75") if side>0 else GOLD)
+ drum(g,1.43,.107,.18,Color("995e43"))
+ oval(g,Vector3(0,1.63,-.04),Vector3(.33,.44,.37),Color("b87755"))
+ oval(g,Vector3(0,1.72,.0),Vector3(.35,.34,.38),Color("271e1e"))
+ if side==1: oval(g,Vector3(0,1.71,.16),Vector3(.21,.19,.21),INK)
+ for i in [-1,1]:
+  oval(g,Vector3(.314*i,1.12,-.14),Vector3(.19,.62,.22),WHITE).rotation.x=.72
+  oval(g,Vector3(.314*i,.97,-.53),Vector3(.15,.19,.65),WHITE)
+  oval(g,Vector3(.314*i,1,-.82),Vector3(.13,.14,.21),Color("b87755"))
+  oval(g,Vector3(i*.07,1.66,-.21),Vector3(.035,.02,.015),INK)
+
+func console(pos,side):
+ var g=group(self,pos)
+ g.rotation.y=side*-.20
+ drum(g,.52,.62,1.04,WHITE,1.42).scale=Vector3(1.65,1,.75)
+ drum(g,1.04,.9,.06,GOLD).scale=Vector3(1.65,1,.75)
+ drum(g,1.093,.91,.068,INK).scale=Vector3(1.65,1,.75)
+ var display=group(g,Vector3(0,1.31,-.1))
+ display.rotation.x=-.62
+ box(display,Vector3.ZERO,Vector3(2.33,.68,.095),INK)
+ for i in range(-1,2):
+  var scope=group(display,Vector3(.7*i,0,.06))
+  scope.rotation.x=PI*.5
+  for j in range(3): ring(scope,0,.085+j*.065,.005,ICE,true)
+  for j in range(5): box(scope,Vector3(.26,0,.055*j),Vector3(.055,.014,.017),GOLD if j==1 else ICE,true)
+ chair(pos+Vector3(0,0,1.18))
+ officer(pos+Vector3(0,0,1.06),side)
+
+func build_deck():
+ drum(self,-.11,9.4,.22,FLOOR)
+ drum(self,4.62,9.6,.24,WHITE)
+ for r in [2.4,2.52,5.6,7.3]: ring(self,.011,r,.015,GOLD if r<6 else LIGHT,true)
+ for r in [2.8,3.55,3.8,6.8]:
+  ring(self,4.41,r,.09 if r==2.8 else .045,LIGHT if r==2.8 else GOLD,r==2.8)
+ drum(self,4.485,2.5,.06,WHITE)
+ for i in range(48):
+  var a=TAU*i/48
+  var g=group(self,Vector3.ZERO)
+  g.rotation.y=a
+  var front=cos(a)>.53
+  box(g,Vector3(0,.38,-8.15),Vector3(1.15,.76,.44),WHITE)
+  box(g,Vector3(0,4.1,-8.15),Vector3(1.15,.88,.44),WHITE)
+  status_lights.append(box(g,Vector3(0,.77,-7.95),Vector3(1.045,.055,.06),LIGHT,true))
+  if not front:
+   box(g,Vector3(0,2.15,-8.3),Vector3(1.16,3.9,.26),WHITE)
+   box(g,Vector3(0,2.04,-8.12),Vector3(1.02,1.44,.15),INK)
+   for j in range(4):
+    box(g,Vector3(0,1.83+j*.16,-8),Vector3(.76-.12*j,.028,.03),ICE,true)
+   if i%3==0:
+    oval(g,Vector3(.48,2.3,-7.87),Vector3(.53,5,.8),WHITE)
+    box(g,Vector3(.48,2.4,-7.46),Vector3(.06,2.8,.045),LIGHT,true)
+ for side in [-1,1]:
+  console(Vector3(side*2.52,0,-2.8),side)
+  console(Vector3(side*5.45,0,.33),side)
+  for i in range(13):
+   var a=PI*i/24
+   var pos=Vector3(side*(5.24+1.39*sin(a)),2.22+1.52*cos(a),-5.22)
+   oval(self,pos,Vector3(.8,.87,1.25),WHITE)
+   oval(self,Vector3(pos.x,4.44-pos.y,pos.z),Vector3(.8,.87,1.25),WHITE)
+ chair(Vector3(0,0,1.7))
+ var world=WorldEnvironment.new()
+ var env=Environment.new()
+ env.background_mode=Environment.BG_SKY
+ var sky=Sky.new()
+ var sky_material=ShaderMaterial.new()
+ sky_material.shader=preload("res://orbit.gdshader")
+ sky.sky_material=sky_material
+ env.sky=sky
+ env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+ env.ambient_light_color=Color("dfecff")
+ env.ambient_light_energy=.56
+ world.environment=env
+ add_child(world)
+ var sun=DirectionalLight3D.new()
+ sun.rotation_degrees=Vector3(-42,142,0)
+ sun.light_color=Color("fff1d7")
+ sun.light_energy=1.07
+ sun.shadow_enabled=true
+ add_child(sun)
+ for i in [-1,1]:
+  var lamp=OmniLight3D.new()
+  lamp.position=Vector3(3*i,3.5,.2)
+  lamp.light_energy=3.0
+  lamp.omni_range=9
+  add_child(lamp)
+
+func ui_label(parent,text_value,sz,color):
+ var l=Label.new()
+ l.text=text_value
+ l.add_theme_font_size_override("font_size",sz)
+ l.add_theme_color_override("font_color",color)
+ l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ parent.add_child(l)
+ return l
+
+func card():
+ var s=StyleBoxFlat.new()
+ s.bg_color=Color("0b2031ed")
+ s.set_corner_radius_all(18)
+ s.set_content_margin_all(24)
+ s.border_color=GOLD
+ s.border_width_left=3
+ return s
+
+func interface_setup():
+ add_child(hud)
+ hud.add_child(title)
+ title.position=Vector2(32,23)
+ title.add_theme_font_size_override("font_size",19)
+ title.add_theme_constant_override("outline_size",6)
+ hud.add_child(prompt)
+ prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+ prompt.offset_left=-345
+ prompt.offset_right=345
+ prompt.offset_top=-100
+ prompt.offset_bottom=-28
+ prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ prompt.add_theme_stylebox_override("normal",card())
+ hud.add_child(portrait)
+ portrait.set_anchors_preset(Control.PRESET_FULL_RECT)
+ portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ portrait.texture=preload("res://art/sen.png")
+ portrait.hide()
+ hud.add_child(dialogue)
+ dialogue.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+ dialogue.anchor_left=.46
+ var sheet=card()
+ sheet.bg_color=Color("102a40")
+ sheet.set_corner_radius_all(0)
+ sheet.set_content_margin_all(54)
+ dialogue.add_theme_stylebox_override("panel",sheet)
+ var center=CenterContainer.new()
+ dialogue.add_child(center)
+ center.add_child(options)
+ options.custom_minimum_size.x=530
+ options.add_theme_constant_override("separation",17)
+ dialogue.hide()
+
+func page(heading,body,items,sen=false):
+ portrait.visible=sen
+ dialogue.show()
+ Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+ for child in options.get_children():
+  options.remove_child(child)
+  child.queue_free()
+ ui_label(options,"M E R I D I A N     /     01    +    FIRST LIGHT",15,LIGHT)
+ ui_label(options,heading,34,WHITE)
+ ui_label(options,body,22,Color("d9eaf4"))
+ choice_list=items
+ for i in range(items.size()):
+  var b=Button.new()
+  b.text=str(i+1)+"     "+items[i][0]
+  b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+  b.custom_minimum_size.y=54
+  b.add_theme_font_size_override("font_size",18)
+  b.pressed.connect(choose.bind(i))
+  options.add_child(b)
+ ui_label(options,"SEN    /    TRUST  "+str(trust)+"          ESC    /    BRIDGE",15,ICE)
+
+func close_page():
+ dialogue.hide()
+ portrait.hide()
+ choice_list=[]
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+func briefing():
+ page("ALINA SEN","The signal changed when we stopped transmitting.",[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"]],true)
+
+func command():
+ seated=true
+ camera.position=Vector3(0,1.66,1.28)
+ yaw=0
+ pitch=0
+ if ending!="":
+  page("CAPTAIN’S LOG",ending,[["Replay First Light","reset"],["Leave the chair","stand"]])
+ elif stage==0:
+  page("FIRST LIGHT","An unidentified pulse is following our survey ship. Science has requested radio silence. The escort is asking for orders.",[["Consult Alina Sen","sen"],["Take the ship to red alert","alert"],["Leave the chair","stand"]])
+ else:
+  var items=[["Order a protective withdrawal","leave"],["Transmit our identification","send"],["Consult Sen again","sen"]]
+  if evidence: items.push_front(["Repeat the missing interval in silence","quiet"])
+  page("YOUR ORDERS","Signal analysis complete." if evidence else "We have no translation. Sen can replay the exchange.",items)
+
+func choose(i):
+ if i<0 or i>=choice_list.size(): return
+ var action=choice_list[i][1]
+ match action:
+  "reset": get_tree().reload_current_scene()
+  "stand":
+   seated=false
+   camera.position=Vector3(0,1.85,3.8)
+   close_page()
+  "sen": briefing()
+  "ask":
+   if not opinion: trust+=6
+   opinion=true
+   stage=1
+   page("ALINA SEN","They may be waiting for us to leave a gap. I think the silence is part of their language. Let me isolate the last three exchanges.",[["Analyse the recording","listen"],["Return to command","chair"]],true)
+  "listen":
+   stage=1
+   evidence=true
+   page("ALINA SEN","Three pulses, then six seconds of silence. When our beacon filled the gap, they started again. We can answer by switching the beacon off for exactly six seconds.",[["Return to command","chair"],["Back to the deck","stand"]],true)
+  "alert":
+   stage=1
+   if not red: trust-=3
+   red=true
+   for strip in status_lights: strip.material_override=finish_material(Color("ff4528"),true)
+   page("RED ALERT","Shields up. The pulse is accelerating. No weapons signatures detected.",[["Listen to Sen’s recording","listen"],["Issue orders","chair"]])
+  "chair": command()
+  "quiet","leave","send":
+   if action=="quiet":
+    trust+=10
+    ending="At the sixth second the signal returns, carrying the rhythm of our own heartbeat. Sen requests permission to begin a dictionary. First contact established."
+   elif action=="leave":
+    ending="The escort leads Meridian beyond the signal. The crew is safe. Sen archives the unanswered call."
+   else:
+    trust-=4
+    ending="Our identification burst fills the gap. A last pulse crosses the bow, then the source goes dark."
+   stage=2
+   command()
+
+func _ready():
+ build_deck()
+ add_child(camera)
+ camera.current=true
+ camera.fov=65
+ camera.position=Vector3(0,1.85,3.8)
+ interface_setup()
+ Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ if "--test" in OS.get_cmdline_user_args(): check_story()
+ if "--capture" in OS.get_cmdline_user_args(): capture()
+
+func _unhandled_input(e):
+ if e is InputEventKey and e.pressed and not e.echo:
+  if e.keycode==KEY_ESCAPE:
+   if dialogue.visible: close_page()
+   else: Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+   return
+  if dialogue.visible:
+   if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
+   return
+  if e.keycode==KEY_E:
+   if station=="Science": briefing()
+   elif station=="Chair": command()
+  if e.keycode==KEY_R and ending!="": get_tree().reload_current_scene()
+  if e.keycode==KEY_Q: get_tree().quit()
+ if dialogue.visible: return
+ if e is InputEventMouseButton and e.pressed: Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+ if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+  yaw-=e.relative.x*.002
+  pitch=clamp(pitch-e.relative.y*.002,-1.15,1.15)
+
+func _process(dt):
+ elapsed+=dt
+ for i in range(crew.size()):
+  crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
+ if dialogue.visible: return
+ if not seated:
+  var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
+  var p=camera.position+dir.normalized().rotated(Vector3.UP,yaw)*min(dt,.05)*3.3
+  p.x=clamp(p.x,-6.4,6.4)
+  p.z=clamp(p.z,-4.35,6.2)
+  var free=p.length_squared()<54 and Vector2(p.x,p.z-1.7).length()>.78
+  for seat in crew:
+   if abs(p.x-seat.position.x)<1.38 and abs(p.z-seat.position.z+.5)<1.27: free=false
+  if free: camera.position=p
+ elif Input.is_key_pressed(KEY_S):
+  seated=false
+  camera.position=Vector3(0,1.85,3.8)
+ camera.rotation=Vector3(pitch,yaw,0)
+ var at=camera.position
+ station="Chair" if seated or Vector2(at.x,at.z-1.7).length()<2.4 else ""
+ if not seated and Vector2(at.x-2.52,at.z+1.74).length()<2.6: station="Science"
+ title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")
+ prompt.text="E     TALK TO SEN" if station=="Science" else ("E     TAKE COMMAND" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
+
+func check_story():
+ command()
+ choose(0)
+ choose(1)
+ choose(0)
+ choose(0)
+ choose(0)
+ if stage!=2 or trust!=66 or not ending.contains("contact established"):
+  push_error("First contact failed")
+  get_tree().quit(1)
+  return
+ for path in [0,1]:
+  stage=0
+  ending=""
+  evidence=false
+  command()
+  choose(1)
+  choose(1)
+  choose(path)
+  if stage!=2 or not red or not ending.contains("escort" if path==0 else "burst"):
+   push_error("Alternate ending failed")
+   get_tree().quit(1)
+   return
+ print("First Light: three endings, trust and alert passed")
+ get_tree().quit()
+
+func capture():
+ for name in ["bridge","science"]:
+  if name=="science": briefing()
+  for i in range(5): await RenderingServer.frame_post_draw
+  var result=get_viewport().get_texture().get_image().save_png("../"+name+".png")
+  if result!=OK:
+   get_tree().quit(1)
+   return
+ get_tree().quit()

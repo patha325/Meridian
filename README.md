@@ -1,47 +1,29 @@
-# Meridian 0.5 · Glass Passage
+# Meridian · First Light
 
-A single-player, offline starship command prototype. Open index.html with the adjacent files in a desktop WebGL browser or run `python build.py` and open Meridian-0.5.html on its own. No external servers are needed. Keep the same filename and browser profile for local saves. Some browsers restrict storage for file URLs. A stable local address via `python -m http.server 8000 --bind 127.0.0.1` is an alternative.
+**0.6 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
-## Command guide
+The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
-- **Bridge (1)** — Walk with WASD, drag to look. Click the amber and blue consoles for helm and fleet. Turn around and click the chair or press F for senior staff. Walk aft to engineering or use Turbolift.
-- **Fleet (2)** — Drag to orbit and scroll to zoom. Click a ship or label, then click open space to move. Altitude buttons offset the destination. Commanding an escort separately breaks formation. Select a drone then Engage to concentrate fire. Automated weapons operate within 34 km. Guns targeting disarms a drone, Drive stops pursuit and Hull destroys it.
-- **Engineering (3)** — Click the core or use Power. Medical doubles transport speed and increases range to 22 km while disabling flagship guns. Tactical doubles firing rate and locks out transport. Balanced restores standard operation. Hull damage exposes a damaged panel beside the reactor until repaired. F and A show forward and aft shields.
-- **Helm (4)** — W/S thrust forward/backward, arrows or drag steer, A/D yaw, Z/X roll, J/L strafe, E/Q rise/dive on ship axes. R resets attitude. Thrust stops on release. The simulation volume extends 60 km along each direction from the origin. No collision model.
-- **Alerts** — Normal uses baseline damage and no passive recharge. Yellow restores 2 points per second to each 25-point shield bank. Red restores 1 per bank and boosts flagship shots from 15 to 21. Alert level is independent of permission to fire and engineering configuration.
-- **Audio** — Click or press a key to unlock the original score and effects. Toggle music, effects or impact shake separately. Reduced motion defaults to shake off. Space pauses.
-- **Save / load** — One manual checkpoint stores the current mission, ships, location, power, crew assignment and objectives. Campaign completion and trust are saved separately on first victory. Replay does not farm trust. New episodes start with a fresh ship. Conversations are scripted. Attitude and camera shake are visual only when taking hits.
+## Take command
 
-## Missions
+Import [project.godot](godot/project.godot) in Godot 4.5 or later and press F5. Alternatively, download the Windows preview from a passing workflow, extract the archive and keep Meridian.exe and Meridian.pck together.
 
-1. **The Silent Array**. Scan to start the four-minute window. Approach and send the medical override within 20 km or fight. The drones defend the inner 16 km. Recover 42 researchers within 12 km for eight seconds or use Medical.
-2. **Echo Sounding**. Assign ships to three gold markers or use Course after each reading. Compare successive sample times in A/B/C order and tune the receiver. An incorrect attempt costs 20 seconds.
-3. **Nightfall**. Approach within 12 km, use the turbolift to Deck 3, walk forward to the transporter and press F. Sen saves the archive without delay, Vale opens the hatch and Orr bypasses the relay. Approach each glowing terminal within 2.3 m. Press F, decide whether to recover the archive and return to the extraction beacon.
+Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q quits from the bridge.
 
-4. **Far Tide**. Open Missions and start episode 04. Plot a jump from Port Iris to Cygnus Relay via Sector map. Approach within 12 km and scan to unlock Nacre. Warp there and launch the shuttle. Use W or Gate autopilot to reach the green landing gate, then Land within 4 km. Walk to each illuminated instrument and press F within 2.5 m. Decide whether to remove a sample. Your choice changes crew trust. The survey is limited to one basin and three instruments.
+Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. The story is scripted and trust lasts for the encounter. The Godot preview has a walkable bridge and a conversation scene. Fleet combat, away missions, audio and campaign saves remain in the browser demo.
 
-5. **Glass Passage**. A five-ship task force must clear seven patrol craft from the hospital ship Haven. Go to Missions → 05 · Glass Passage. Approach Haven, inspect the manifest within 20 km, then hail the patrol and transmit the evidence before firing. Alternatively, engage and neutralise at least three ships or capture a vessel to demand surrender. Hold within 12 km for eight seconds after selecting Escort Haven. Active boarders pause the escort clock.
+## Art direction
 
-## Fleet combat
+These are concept images. The procedural bridge uses stylised crew and simplified materials. The conversation panel uses the left side of the illustrated science officer portrait. The exterior is a design study for future flight work.
 
-- Helm **C** cycles Chase, Track and Orbit cameras. Track follows a selected enemy, the nearest armed opponent or the station. Fleet formation cycles Screen, Wedge and Stack. Wedge and Stack rotate with the flagship. A manual escort waypoint breaks formation.
-- Beams fire automatically during combat. **T** authorises combat and launches one of six guided torpedoes in combat missions. The four-second reload and 55 km range apply to the flagship. The projectile retains its launch-time subsystem selection. Medical power disables weapons. Hull scars clear as the ship recovers.
-- In Glass Passage, red raiders rush Meridian, purple hunters pursue damaged ships and amber guards try to hold range. When a raider closes within 18 km, open Security. Dispatch a team before sabotage. Sealing bulkheads buys ten seconds.
-- Security can also send a boarding team to an enemy without shields and with disabled guns or drive. Stay within 26 km for six seconds. Use the captured vessel to negotiate. Boarding is handled through the Security menu.
-- Saves include fleet formation, ammunition, projectiles in flight, security timers and the escort objective. Current mission saves use browser storage. Serve the sources at the same local address to carry browser storage across versions.
+![Bridge design](concepts/bridge.png)
+![Science officer conversation](concepts/sen.png)
+![Meridian exterior design](concepts/meridian.png)
 
-## Shipyard and engineering
+## Browser archive
 
-The Explorer is the baseline. The Interceptor gains 24% speed and 20% weapon damage. Research vessels have 50% faster passive shield recharge at the cost of 12% speed. Refit before starting the mission clock. First mission completion unlocks a choice of one persistent upgrade for propulsion (+30%), passive shield recharge (+50%) or weapons (+20%). Loadouts persist in the existing campaign profile. Old manual saves remain readable with defaults for missing fields.
+The source from commit d5cdab9 is preserved under [tech demo](tech%20demo/), including its own README, dependency license and browser tests. Download the [standalone HTML](tech%20demo/Meridian-0.5.html) using GitHub’s download button and open it locally. Keep a copy at the same browser origin if you need to access existing local saves.
 
-Each warp jump costs 20 drive integrity. Incoming hull damage cycles through drive, shield and gun banks. A damaged drive slows the ship. Shield damage slows passive recharge. Guns below 50% lose firepower and stop firing at zero. Open Shipyard to assign one repair team to one subsystem at a time. Teams restore ten points per second and can be reassigned. The animated watchkeepers patrol the ship and one moves toward engineering during repairs.
+## Checks
 
-## Optional local briefings
-
-Select Captain’s chair → Local AI briefing, enter the name of a model installed in your local Ollama instance and press Ask first officer. This sends the mission title, alert level and hull percentage to the loopback generate endpoint only on request. The model cannot issue orders or change the simulation. Browser origin policies or an unavailable model may prevent a response. Built-in officer dialogue remains available offline. Automated tests use a mocked response.
-
-## Development
-
-game.js runs the simulation, voyage.js adds deck interactions, command systems and persistence, sector.js implements Far Tide, ship systems and crew movement, combat.js handles weapons and encounter logic, and audio.js contains the original embedded MP3 assets and Web Audio cues. Three.js r160 is vendored under the MIT license in LICENSE-three.
-
-Install Python 3.12 and run `python -m pip install -r requirements-test.txt`, then `python -m playwright install chromium`. Run `python test.py Meridian-0.5.html` after building. Set CHROMIUM to override the browser executable. The tests use accelerated simulation and browser controls. GitHub Actions checks every push and pull request. Successful runs include a playable HTML artifact and browser screenshots.
+From the godot directory run `godot --headless --import` followed by `godot --headless -- --test`. To render bridge and conversation frames from a graphics session, run `godot -- --capture`. The two PNG files appear one directory above the project. CI also rebuilds and tests the archived game independently.
