@@ -39,11 +39,17 @@ func write(g,path=PATH):
  if not ok or read(g,temp).is_empty(): return false
  var dir=DirAccess.open("user://")
  var backup=path+".bak"
+ # Never replace the last usable backup with a broken primary.
+ var rotated=false
  if dir.file_exists(path):
-  if dir.file_exists(backup) and dir.remove(backup)!=OK: return false
-  if dir.rename(path,backup)!=OK: return false
+  if read(g,path).is_empty():
+   if dir.remove(path)!=OK: return false
+  else:
+   if dir.file_exists(backup) and dir.remove(backup)!=OK: return false
+   if dir.rename(path,backup)!=OK: return false
+   rotated=true
  if dir.rename(temp,path)==OK: return true
- if dir.file_exists(backup): dir.rename(backup,path)
+ if rotated: dir.rename(backup,path)
  return false
 
 func read(g,path):

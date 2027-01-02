@@ -1,0 +1,29 @@
+MERIDIAN   /   FIRST LIGHT
+Windows x64 development preview
+
+Extract the entire ZIP. Open the build folder and run Meridian.exe.
+Keep Meridian.pck next to it. The game works offline without Python or Ollama.
+
+Your first watch
+  1. Choose Take command. Press O and then 1 to contact Alina Sen.
+  2. Choose Review First Light. Ask about the signal or listen to the recording.
+  3. Return to command and decide how to respond. J opens your log.
+
+Explore
+  WASD to walk. Click to capture the mouse. Escape closes a panel.
+  E interacts. O opens the roster. F4 opens the lift. K visits the ready room.
+  V switches to the fleet. Tab selects a ship. H takes the helm.
+  F1 shows bridge or flight controls. F6 toggles sound.
+  To summon an officer from the bridge, press O, pick an officer, then 4.
+  Wait for the officer to arrive. Press E to talk and 4 to dismiss.
+
+Save before leaving
+  F5 writes one checkpoint. F9 loads it after confirmation.
+  Save from the bridge or exterior outside menus, transit and drills.
+  Q opens exit options during normal exploration. Closing the window does
+  not save. There is no autosave. Replaying starts a fresh session.
+
+Feedback
+  Please include the version on the opening screen, Windows version, GPU,
+  display resolution, ship, current objective and steps to reproduce.
+  https://github.com/patha325/Meridian/issues

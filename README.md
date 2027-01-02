@@ -1,10 +1,18 @@
 # Meridian · First Light
 
-**0.9.15 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.16 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## First playtest
+
+Extract the Windows archive and read [START-HERE.txt](START-HERE.txt). The opening menu offers a new watch, a guide and a checkpoint when available. Press **F1** on the bridge or in flight for controls, **F5** for a manual checkpoint and **Q** during exploration to review exit options. Closing the window does not save. Officers duck and brace when a hit shakes the bridge during Vale’s drill.
+
+The Windows CI job downloads the exported package and runs it headlessly on Windows. The separate Linux renderer captures the opening menu and gameplay scenes. Manual Windows graphics, sound, input and performance checks remain outstanding.
+
+Before v1.0, test a clean extraction with no development tools, complete First Light unaided, compare the live camera and illustrated dialogue on 16:9 and ultrawide displays, switch to all three ships, finish a drill, and save and resume after a full restart. Record the preview version, system details and any blocking steps.
 
 ## Briefings at the command chair
 
@@ -91,7 +99,7 @@ Hearth and Northwind run a circuit between the three civilian ports. They unload
 
 ## Campaign checkpoints
 
-**F5** writes one local checkpoint. **F9** opens a load confirmation. Close panels first and leave transit or combat training. Loading replaces unsaved progress. The game starts fresh on launch until you load. The previous checkpoint is retained as a fallback in case the latest save cannot be read.
+**F5** writes one local checkpoint. **F9** opens a load confirmation. Close panels first and leave transit or combat training. Loading replaces unsaved progress. Choose Continue on launch to load a readable checkpoint. Take command starts fresh. The previous checkpoint is retained as a fallback in case the latest save cannot be read.
 
 The save at `user://meridian-094.save` includes the remaining rescue time, story choices, standing, discoveries, ships, trade and civilian traffic. Bridge saves return you near the chair. Chat transcripts, camera angles and temporary training state are excluded. There is no autosave or offline countdown.
 
@@ -125,7 +133,7 @@ The model uses L/Lsun = (R/Rsun)² (T/5772 K)⁴, flux relative to Earth = (L/Ls
 
 Import [project.godot](godot/project.godot) in Godot 4.5 or later and press F5. Alternatively, download the Windows preview from a passing workflow, extract the archive and keep Meridian.exe and Meridian.pck together.
 
-Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q quits from the bridge.
+Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q opens exit options from the bridge.
 
 Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. Scripted actions update trust. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions and the musical score remain in the browser demo.
 

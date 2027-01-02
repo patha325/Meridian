@@ -258,7 +258,8 @@ func tick(g,dt):
   var attention=hands[j*2].attention
   torso.rotation.y=attention*.30*facing
   torso.rotation.x=-.035*(1.-attention)+.009*sin(t*1.85+j)
-  torso.rotation.x-=.21*sin(pose.y*PI)
+  var brace=smoothstep(.01,.27,g.tactics.shake) if g.watch.active else 0.
+  torso.rotation.x-=.21*sin(pose.y*PI)+brace*(.16+.019*j)
   torso.rotation.z=.034*pose.w*sin(pose.z)
   torso.position.y=1.02+rise+.003*sin(t*1.85+j)
   facing-=torso.rotation.y
@@ -272,6 +273,7 @@ func tick(g,dt):
   lips[j].scale.x=.077-.028*rounded
   h.rotation.y=lerp_angle(h.rotation.y,facing+.032*sin(t*1.43) if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
   h.rotation.x=(.018 if focused else -.14*(1.-pose.y)-.18*pose.y*(1.-pose.w))+.036*sin(1.4*t+j)+.025*voice
+  h.rotation.x-=.165*brace
   h.rotation.z=.034*sin(t*.87+j)+lift*.028
   h.position.y=.604+.005*sin(1.85*t+j)
   var blink=absf(fmod(t+j*.72,3.54+j*.21)-.17)

@@ -60,6 +60,7 @@ jobs:
         run: |
           /tmp/godot --headless --import
           timeout 45 /tmp/godot --headless -- --test | tee /tmp/story.log
+          grep -q 'repeated backup recovery passed' /tmp/story.log
           grep -q 'four officer round trips' /tmp/story.log
           grep -q 'nine camera views passed' /tmp/story.log
           grep -q 'range gates and bridge return passed' /tmp/story.log
@@ -87,6 +88,7 @@ jobs:
           timeout 450 xvfb-run -a /tmp/godot --audio-driver Dummy -- --capture 2>&1 | tee /tmp/render.log
           test -s ../cruiser.png && test -s ../escort.png && test -s ../survey.png && test -s ../ventral.png
           test -s ../vale_live.png && test -s ../idris_live.png && test -s ../park_live.png
+          test -s ../welcome.png
           test -s ../walking.png && test -s ../standing.png && test -s ../reporting.png
           test -s ../camera.png && test -s ../listening.png && test -s ../hangar.png
           test -s ../vale.png && test -s ../idris.png && test -s ../park.png && test -s ../impact.png
@@ -100,6 +102,7 @@ jobs:
         with:
           name: First-Light-frames
           path: |
+            welcome.png
             bridge.png
             impact.png
             vale.png
@@ -151,10 +154,36 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.9.15-preview-Windows
+          name: Meridian-0.9.16-preview-Windows
           path: |
             build/
+            START-HERE.txt
             dialogue/*.py
             dialogue/requirements.txt
             dialogue/README.md
           if-no-files-found: error
+  windows-player:
+    needs: godot
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch the exact preview package
+        uses: actions/download-artifact@v4
+        with:
+          name: Meridian-0.9.16-preview-Windows
+      - name: Run campaign tests inside the exported Windows game
+        shell: pwsh
+        working-directory: build
+        run: |
+          $game = Start-Process -FilePath '.\Meridian.exe' -ArgumentList '--headless --audio-driver Dummy --log-file player.log -- --test' -PassThru
+          if (-not $game.WaitForExit(120000)) {
+            $game.Kill()
+            throw 'Windows player timed out'
+          }
+          $log = Get-Content -Raw -Path player.log
+          Write-Output $log
+          if ($game.ExitCode -ne 0 -or $log -match 'SCRIPT ERROR|SHADER ERROR' -or
+              $log -notmatch 'repeated backup recovery passed' -or
+              $log -notmatch 'three endings, trust and alert passed') {
+            throw "Windows player check failed with exit code $($game.ExitCode)"
+          }

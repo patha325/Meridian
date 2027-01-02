@@ -351,6 +351,9 @@ func page(heading,body,items,officer=-1):
     b.add_theme_stylebox_override(style,skin)
   b.pressed.connect(choose.bind(i))
   options.add_child(b)
+ if heading in ["LEAVE COMMAND?","SAVE FAILED","CHECKPOINT UNAVAILABLE"]:
+  ui_label(options,"ESC    /    RESUME",15,ICE)
+  return
  if heading in ["SHIP LIFT","IDRIS   /   ENGINEERING","SICKBAY   /   NIGHT ROUNDS","PARK   /   SECOND WATCH","SECOND WATCH"]:
   ui_label(options,"SECOND WATCH     /     ESC   CLOSE",15,ICE)
   return
@@ -415,6 +418,13 @@ func choose(i):
   dispatch.act(self,action)
   return
  match action:
+  "intro_guide": flight_guide(true)
+  "welcome": welcome()
+  "save_info": page("CHECKPOINT UNAVAILABLE","Neither checkpoint could be read. Copy your save files before starting a new campaign if you want to keep them.",[["Back","welcome"]])
+  "quit_now": get_tree().quit()
+  "save_exit":
+   if checkpoint.write(self): get_tree().quit()
+   else: page("SAVE FAILED","The campaign is still running. Check available disk space and try saving again.",[["Resume","dismiss"]])
   "load_save":
    close_page()
    if not checkpoint.resume(self): dispatch.tell("No readable campaign save")
@@ -512,8 +522,38 @@ func _ready():
  nav.render(self)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  if "--test-chat" in OS.get_cmdline_user_args(): test_chat()
- if "--test" in OS.get_cmdline_user_args(): check_story()
- if "--capture" in OS.get_cmdline_user_args(): capture()
+ elif "--test" in OS.get_cmdline_user_args(): check_story()
+ elif "--capture" in OS.get_cmdline_user_args(): capture()
+ else: welcome()
+
+func welcome(path=checkpoint.PATH):
+ var items=[["Take command","dismiss"],["First flight guide","intro_guide"]]
+ if not checkpoint.read(self,path).is_empty():
+  items.append(["Continue from checkpoint","load_save"])
+ elif not checkpoint.read(self,path+".bak").is_empty():
+  items.append(["Recover previous checkpoint","load_save"])
+ elif FileAccess.file_exists(path) or FileAccess.file_exists(path+".bak"):
+  items.append(["Checkpoint unavailable · details","save_info"])
+ items.append(["Exit to desktop","quit_now"])
+ page("FIRST LIGHT","Nacre orbit     /     First watch\n\nA signal from the ocean floor has followed us into orbit. Each time our beacon transmits, the signal starts again.\n\nScience officer Alina Sen is waiting for your orders. Press O, then 1 to speak to her.",items)
+ options.get_child(0).text="M E R I D I A N     /     "+ProjectSettings.get_setting("application/config/version")+"     PREVIEW"
+ options.get_child(-1).text="NUMBER KEYS OR CLICK     /     ESC   TAKE COMMAND"
+
+func flight_guide(intro=false):
+ var body="Speak to Sen with O, 1. Review First Light and listen to her recording. At the central chair, press E to give orders. J opens your log.\n\nWASD   Walk     •     Mouse   Look     •     F4   Lift\nF5   Save     •     F9   Load     •     F6   Sound"
+ if outside:
+  body="Tab   Switch ship     •     H   Helm or inspect\nW / S   Thrust     •     Space   Brake\nArrows   Pitch and yaw     •     A / D   Roll\nV   Return to bridge     •     G   Galaxy map\n\nAt Nacre station orbit, face the listening buoy with F at the helm. Approach with W and record with E when in range."
+ page("FIRST FLIGHT" if intro else "QUICK REFERENCE",body,[["Back to opening","welcome"]] if intro else [["Resume","dismiss"]])
+ options.get_child(-1).text="F1   GUIDE WHEN EXPLORING     /     ESC   RESUME"
+
+func confirm_exit():
+ var items=[["Resume","dismiss"]]
+ if not tactics.active and not decks.current and not watch.entered:
+  items.append(["Save checkpoint and exit","save_exit"])
+ items.append(["Exit without saving","quit_now"])
+ page("LEAVE COMMAND?","Progress since your last manual checkpoint will be lost if you exit without saving.",items)
+
+
 
 func _unhandled_input(e):
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2 and portrait.visible and not decks.current and not outside:
@@ -550,6 +590,12 @@ func _unhandled_input(e):
   if dialogue.visible:
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
+   return
+  if e.keycode==KEY_Q:
+   confirm_exit()
+   return
+  if e.keycode==KEY_F1 and not tactics.active and not decks.current and not watch.entered:
+   flight_guide()
    return
   if e.keycode in [KEY_F6,KEY_F7]:
    sound.switch(self,e.keycode==KEY_F7)
@@ -641,7 +687,7 @@ func _unhandled_input(e):
     elif e.keycode>=KEY_1 and e.keycode<=KEY_3:
      if fleet[e.keycode-KEY_1].visible: select_ship(e.keycode-KEY_1)
      return
-    elif e.keycode!=KEY_Q:
+    else:
      tactics.controls(self,e.keycode)
      return
   if e.keycode==KEY_J:
@@ -665,7 +711,7 @@ func _unhandled_input(e):
   if e.keycode==KEY_V:
    set_exterior(not outside)
    return
-  if outside and e.keycode!=KEY_Q:
+  if outside:
    match e.keycode:
     KEY_TAB: select_ship((fleet.find(ship)+1)%fleet.size())
     KEY_1,KEY_2,KEY_3: select_ship(e.keycode-KEY_1)
@@ -685,7 +731,6 @@ func _unhandled_input(e):
    elif station in ["Tactical","Helm","Operations"]: watch.talk({"Tactical":1,"Operations":2,"Helm":3}[station])
    elif station=="Chair": command()
   if e.keycode==KEY_R and ending!="": get_tree().reload_current_scene()
-  if e.keycode==KEY_Q: get_tree().quit()
  if dialogue.visible: return
  if e is InputEventMouseButton and e.pressed:
   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -790,7 +835,7 @@ func _process(dt):
  if station in ["Science","Tactical","Operations","Helm"]:
   prompt.text="E   "+station.to_upper()+"    •    O   CREW    •    K   READY ROOM"
   return
- prompt.text=("E   COMMAND   /   V   EXTERIOR   /   J   LOG   /   M   ROUTES     /     I   STARS     /     G   MAP" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
+ prompt.text=("E   COMMAND   /   V   EXTERIOR   /   J   LOG   /   F1   GUIDE   /   G   MAP" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     F1    GUIDE     /     Q    QUIT")
 
 func press_key(code):
  var event=InputEventKey.new()
@@ -1050,6 +1095,18 @@ func check_atlas():
 func check_campaign():
  var path="user://drill-check-%s.tmp"%Time.get_ticks_usec()
  var initial=path+".initial"
+ welcome(path)
+ if choice_list.size()!=3: return false
+ choose(1)
+ if choice_list[0][1]!="welcome": return false
+ press_key(KEY_ESCAPE)
+ press_key(KEY_F1)
+ if not dialogue.visible: return false
+ choose(0)
+ press_key(KEY_Q)
+ if not dialogue.visible or choice_list[1][1]!="save_exit": return false
+ choose(0)
+ if dialogue.visible: return false
  if not checkpoint.write(self,initial): return false
  press_key(KEY_B)
  choose(0)
@@ -1086,7 +1143,19 @@ func check_campaign():
  var damaged=FileAccess.open(path,FileAccess.WRITE)
  damaged.store_string("bad")
  damaged.close()
+ welcome(path)
+ if choice_list[2][0]!="Recover previous checkpoint": return false
+ close_page()
  if not checkpoint.resume(self,path) or fleet[2].spec.range!=48: return false
+ if not checkpoint.write(self,path): return false
+ welcome(path)
+ if choice_list[2][0]!="Continue from checkpoint": return false
+ close_page()
+ damaged=FileAccess.open(path,FileAccess.WRITE)
+ damaged.store_string("bad")
+ damaged.close()
+ if not checkpoint.resume(self,path) or fleet[2].spec.range!=48: return false
+ print("Readiness: guide, quit cancellation and repeated backup recovery passed")
  press_key(KEY_E)
  sector.jump(self,2)
  nav.reset(self,3)
@@ -1122,6 +1191,12 @@ func check_watch():
  choose(1)
  choose(0)
  if not watch.active or outside: return false
+ tactics.shake=.29
+ interior.tick(self,.016)
+ if interior.heads[0].get_parent().rotation.x>-.13: return false
+ tactics.shake=0.
+ interior.tick(self,.016)
+ if interior.heads[0].get_parent().rotation.x<-.09: return false
  watch.execute("win")
  if watch.firing or tactics.result: return false
  watch.execute("red alert")
@@ -1276,7 +1351,9 @@ func check_story():
 var freeze_transit=false
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","standing","walking","reporting","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","cruiser","escort","survey","ventral","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
+ for shot in ["welcome","bridge","engineering","sickbay","lounge","officer","standing","walking","reporting","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","cruiser","escort","survey","ventral","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
+  if shot=="welcome": welcome()
+  if shot=="bridge": close_page()
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
