@@ -133,7 +133,7 @@ func talk(i):
  game.options.get_child(-1).text=ROLES[i].to_upper()+"     /     TRUST   "+str(game.trust if i==0 else standing[i-1])
 
 func facts():
- return " Standing orders: "+(policy if policy else "undecided")+". Bridge drills won: "+str(drills)+". "+report(speaker)
+ return " Standing orders: "+(policy if policy else "undecided")+". Bridge drills won: "+str(drills)+". "+report(speaker)+" "+game.decks.status(game)
 
 func act(action):
  if action.begins_with("crew_") and action.length()==6:
@@ -241,7 +241,7 @@ func _draw():
  var x=center.x+53
  var y=center.y-190
  var u=t.units[game.ship]
- var lines=["VALE    /    "+("RED ALERT" if t.red else "YELLOW ALERT"),t.ORDERS[t.order]+"    •    "+("Firing" if firing else "Holding fire"),str(game.ship.name)+"    /    Hull %d"%ceil(u.hp),"Fore %d    Aft %d"%[u.faces[4],u.faces[5]],"Port %d    Starboard %d"%[u.faces[1],u.faces[0]],"Dorsal %d    Ventral %d"%[u.faces[2],u.faces[3]],"","red alert    /    yellow alert","focus fire    /    hold fire","repair    /    switch target","wedge    /    line abreast","hold position    /    end drill"]
+ var lines=["VALE    /    "+("RED ALERT" if t.red else "YELLOW ALERT"),t.ORDERS[t.order]+"    •    "+("Firing" if firing else "Holding fire"),str(game.ship.name)+"    /    Hull %d"%ceil(u.hp),"Fore %d    Aft %d"%[u.faces[4],u.faces[5]],"Port %d    Starboard %d"%[u.faces[1],u.faces[0]],"Dorsal %d    Ventral %d"%[u.faces[2],u.faces[3]],"Repair   ·   "+("Ready" if t.repair<=0. else "%d s"%ceil(t.repair))+"    /    Drive %d%%"%u.systems[1],"red alert    /    yellow alert","focus fire    /    hold fire","repair    /    switch target","wedge    /    line abreast","hold position    /    end drill"]
  for i in range(lines.size()):
   draw_string(ThemeDB.fallback_font,Vector2(x,y+i*30),lines[i],HORIZONTAL_ALIGNMENT_LEFT,-1,18,game.ICE if i==0 else game.WHITE)
  draw_string(ThemeDB.fallback_font,center+Vector2(-385,210),t.result if t.result else reply,HORIZONTAL_ALIGNMENT_LEFT,-1,19,game.GOLD)

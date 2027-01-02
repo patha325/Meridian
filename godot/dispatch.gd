@@ -166,6 +166,8 @@ func tick(g,dt):
  notice_time-=dt
  ribbon.visible=live and not g.chart.visible and not g.atlas.visible and g.nav.destination<0
  if notice_time>0: ribbon.text=notice
+ elif g.decks.current:
+  ribbon.text="F4   Lift    •    K   Bridge"+("    /    Linnet   %ds"%ceil(remaining) if phase=="active" else "")
  elif phase=="active":
   ribbon.text="LINNET   /   %ds     •     B   Dispatch"%ceil(remaining)
   if on_site(g) and g.helm:
@@ -173,5 +175,5 @@ func tick(g,dt):
    ribbon.text+="     •     %d m     "%ceil(d)+("E   Rescue" if d<=g.ship.spec.range else "F   Face ship")
  elif phase=="rescued": ribbon.text="B   Dispatch    /    Nacre · Skerry    /    E   Scan at helm"
  elif phase=="review": ribbon.text="B   Review the Skerry scan"
- elif not g.outside: ribbon.text="O   Crew     •     K   Ready room     •     B   Dispatch     •     F5 / F9   Save / Load"
+ elif not g.outside: ribbon.text="F4   Lift   •   O   Crew   •   K   Ready room   •   B   Dispatch   •   F5 / F9   Save / Load"
  else: ribbon.hide()

@@ -75,14 +75,14 @@ func label(g,parent,txt,p,sz):
  parent.add_child(n)
  return n
 
-func panel(g,display,idx):
+func panel(g,display,idx,caption=""):
  var mesh=g.box(display,Vector3(0,0,.053),Vector3(2.29,.633,.015),g.INK)
  var mat=ShaderMaterial.new()
  mat.shader=preload("res://panel.gdshader")
  mat.set_shader_parameter("station",float(idx))
  mesh.material_override=mat
  monitors.append(mat)
- label(g,display,["HELM","TACTICAL","SCIENCE","OPERATIONS"][idx],Vector3(-.72,.23,.071),.00165)
+ label(g,display,caption if caption else ["HELM","TACTICAL","SCIENCE","OPERATIONS"][idx],Vector3(-.72,.23,.071),.00165)
  for side in [-1,1]:
   g.box(display,Vector3(side*1.168,0,0),Vector3(.035,.66,.11),g.GOLD)
 

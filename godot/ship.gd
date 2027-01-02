@@ -8,6 +8,7 @@ const PLASMA=Color("269aff")
 const LAMP=Color("ffd491")
 var builder
 var collectors=[]
+var damage: Node3D
 var dome: Node3D
 
 # Each section gives longitudinal position, half beam, keel, and crown.
@@ -87,6 +88,18 @@ func construct(root,registry:String,kind:String):
   var a=TAU*i/24
   root.oval(s,Vector3(1.23*cos(a),.68,1.01*sin(a)),Vector3(.076,.046,.078),LAMP,true)
  dome=root.oval(s,Vector3(0,.74,0),Vector3(2.42,.51,1.99),PEARL)
+ var stripe={"Cruiser":BRASS,"Survey":Color("197a8d"),"Escort":Color("a03d31")}[kind]
+ for j in range(1 if kind=="Cruiser" else 2):
+  var radius=3.12+j*.23
+  band(s,.525*sqrt(1.-pow(radius/4.8,2)),radius,.057,stripe)
+ damage=root.group(s,Vector3.ZERO)
+ damage.hide()
+ for side in [-1,1]:
+  var scar=root.group(damage,Vector3(2.38*side,.405,-1.47))
+  scar.rotation.z=-side*.072
+  root.oval(scar,Vector3.ZERO,Vector3(1.48,.13,.69),INK)
+  for n in range(5):
+   root.box(scar,Vector3(.18*n-.36,.063,.078*sin(n*3.9)),Vector3(.24,.049,.075),Color("ff682e"),true).rotation.y=.41*sin(n)
  var nameplate=Label3D.new()
  nameplate.text=registry.to_upper()
  nameplate.font_size=68

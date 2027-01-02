@@ -1,10 +1,22 @@
 # Meridian · First Light
 
-**0.9.6 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.7 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Second Watch
+
+From the bridge, press **F4** for the ship lift. Choose **2** for Engineering or **3** for Sickbay. Press **E** on each deck to hear both reports in either order. Then take the lift to **4** for the observation lounge and press **E** to meet Park. **K** returns to the bridge. Use **F5** there to save your reports and any final decision. Existing saves start with the standard repair schedule.
+
+| Campaign roster | System points restored per repair | Cooldown | Officer trust |
+|---|---:|---:|---|
+| Undecided | 45 | 8 s | Unchanged |
+| Split shifts | 35 | 5 s | Park +4 |
+| Paired shifts | 65 | 10 s | Idris +4 |
+
+The roster applies to **X** in helm and bridge drills and to the typed repair order. Repairs affect the weakest subsystem. Hull marks from shield penetration disappear when training ends. The lift menu pauses the rescue clock. Walking on decks consumes time.
 
 ## Life aboard Meridian
 

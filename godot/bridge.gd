@@ -45,6 +45,7 @@ var chart=preload("res://chart.gd").new()
 var sunlight=DirectionalLight3D.new()
 var sector=preload("res://sector.gd").new()
 var tactics=preload("res://tactics.gd").new()
+var decks=preload("res://decks.gd").new()
 var deck=Node3D.new()
 var space=Node3D.new()
 var buoy=Node3D.new()
@@ -317,6 +318,9 @@ func page(heading,body,items,sen=false):
   b.add_theme_font_size_override("font_size",18)
   b.pressed.connect(choose.bind(i))
   options.add_child(b)
+ if heading in ["SHIP LIFT","IDRIS   /   ENGINEERING","SICKBAY   /   NIGHT ROUNDS","PARK   /   SECOND WATCH","SECOND WATCH"]:
+  ui_label(options,"SECOND WATCH     /     ESC   CLOSE",15,ICE)
+  return
  if heading=="IRIS SECTOR":
   ui_label(options,"P    APPROACH PORT      /      L    TRANSFER",15,ICE)
   return
@@ -363,6 +367,9 @@ func choose(i):
   close_page()
   atlas.target=-1
   sector.jump(self,action)
+  return
+ if action.begins_with("lift") or action.begins_with("rota_"):
+  decks.act(self,action)
   return
  if action.begins_with("crew_") or action.begins_with("policy_") or action in ["staff","start_drill"]:
   watch.act(action)
@@ -453,6 +460,7 @@ func _ready():
  sector.setup(self,sector.sky)
  dispatch.setup(self)
  watch.setup(self)
+ decks.build(self)
  hud.add_child(chart)
  chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  chart.hide()
@@ -497,6 +505,13 @@ func _unhandled_input(e):
    sound.switch(self,e.keycode==KEY_F7)
    return
   if not outside:
+   if e.keycode==KEY_F4:
+    decks.lift(self)
+    return
+   if decks.current:
+    if e.keycode==KEY_K: decks.travel(self,0)
+    if e.keycode==KEY_E: decks.consult(self)
+    return
    if e.keycode==KEY_K:
     watch.toggle_room()
     return
@@ -635,6 +650,11 @@ func _process(dt):
  nav.render(self)
  sector.display(self)
  if dialogue.visible: return
+ decks.animate(self,dt)
+ decks.invite(self)
+ if decks.current:
+  decks.move(self,dt)
+  return
  if watch.active:
   watch.tick(dt)
   return
@@ -1000,7 +1020,7 @@ func check_watch():
  return true
 
 func check_interior():
- if interior.heads.size()!=4 or interior.monitors.size()!=4: return false
+ if interior.heads.size()!=4 or interior.monitors.size()!=10: return false
  if sound.samples.ship.data.size()!=88200: return false
  var previous=camera.transform
  camera.position=Vector3(0,1.8,6.8)
@@ -1013,7 +1033,7 @@ func check_interior():
  return true
 
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch() or not check_interior():
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch() or not check_interior() or not decks.check(self):
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -1052,8 +1072,12 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+  if shot in ["engineering","sickbay","lounge"]:
+   press_key(KEY_F4)
+   choose(["","engineering","sickbay","lounge"].find(shot))
   if shot=="officer":
+   press_key(KEY_K)
    camera.position=Vector3(1.48,1.76,-2.36)
    yaw=-2.09
    pitch=-.17

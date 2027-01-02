@@ -67,6 +67,7 @@ func finish(game):
  for v in game.fleet:
   v.transform=saved[v][0]
   v.show()
+  v.damage.hide()
  order=previous_order
  game.buoy.show()
  arena.free()
@@ -106,6 +107,7 @@ func hit(v,source,damage):
  u.hp=maxf(0.,u.hp-leak)
  var system=[2,2,2,1,0,1][index]
  u.systems[system]=maxf(0.,u.systems[system]-leak*2.)
+ if leak>0.: v.damage.show()
  if u.hp<=0.: v.hide()
 
 func beam(game,a,b,color):
@@ -149,8 +151,9 @@ func controls(game,key):
     var systems=units[game.ship].systems
     var i=systems.find(systems.min())
     if systems[i]<100.:
-     systems[i]=minf(100.,systems[i]+45.)
-     repair=8.
+     var config={"":[45.,8.],"split":[35.,5.],"pair":[65.,10.]}[game.decks.rota]
+     systems[i]=minf(100.,systems[i]+config[0])
+     repair=config[1]
   KEY_F:
    var aim=game.ship.position.direction_to(drones[target].node.position)
    if aim.length_squared()>.1:

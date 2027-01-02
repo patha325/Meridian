@@ -21,7 +21,7 @@ func snapshot(g):
  var traffic=[]
  for t in g.sector.traffic:
   traffic.append([t.boat.transform,t.leg,t.wait,t.speed,t.loaded])
- return {"format":FORMAT,"watch":fields(g.watch,["policy","standing","drills"]),"story":fields(g,STORY),"dispatch":fields(g.dispatch,DISPATCH),
+ return {"format":FORMAT,"decks":fields(g.decks,["reports","rota"]),"watch":fields(g.watch,["policy","standing","drills"]),"story":fields(g,STORY),"dispatch":fields(g.dispatch,DISPATCH),
   "system":g.sector.current,"orbit":g.stars.local,"clock":g.stars.seconds,
   "surveys":g.stars.surveyed,"visited":g.nav.visited,"offset":g.nav.origin,
   "atlas":fields(g.atlas,ATLAS),"economy":fields(g.sector,ECON),
@@ -53,6 +53,9 @@ func read(g,path):
  if not data is Dictionary or data.get("format")!=FORMAT: return {}
  if not data.has("watch"): data.watch={"policy":"","standing":[50,50,50],"drills":0}
  if not data.watch is Dictionary or not data.watch.get("standing") is Array or data.watch.standing.size()!=3: return {}
+ if not data.has("decks"): data.decks={"reports":0,"rota":""}
+ if not data.decks is Dictionary or data.decks.get("reports") not in [0,1,2,3] or data.decks.get("rota") not in ["","pair","split"]: return {}
+ if data.decks.rota!="" and data.decks.reports!=3: return {}
  var template=snapshot(g)
  for key in template:
   if not data.has(key) or typeof(data[key])!=typeof(template[key]): return {}
@@ -90,6 +93,8 @@ func resume(g,path=PATH):
  g.deck.show()
  g.space.hide()
  g.telemetry.hide()
+ restore(g.decks,data.decks,["reports","rota"])
+ g.decks.announced=""
  restore(g.watch,data.watch,["policy","standing","drills"])
  restore(g,data.story,STORY)
  restore(g.dispatch,data.dispatch,DISPATCH)
