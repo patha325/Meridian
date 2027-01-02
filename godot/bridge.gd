@@ -36,6 +36,7 @@ var fleet=[]
 var ship
 var helm=false
 var watch=preload("res://watch.gd").new()
+var relief=preload("res://relief.gd").new()
 var dispatch=preload("res://dispatch.gd").new()
 var checkpoint=preload("res://checkpoint.gd").new()
 var nav=preload("res://navigation.gd").new()
@@ -374,6 +375,9 @@ func choose(i):
  if action.begins_with("crew_") or action.begins_with("policy_") or action in ["staff","start_drill"]:
   watch.act(action)
   return
+ if action.begins_with("aid_"):
+  relief.act(self,action)
+  return
  if action.begins_with("dispatch_"):
   dispatch.act(self,action)
   return
@@ -459,6 +463,7 @@ func _ready():
  interface_setup()
  sector.setup(self,sector.sky)
  dispatch.setup(self)
+ relief.setup(self)
  watch.setup(self)
  decks.build(self)
  hud.add_child(chart)
@@ -523,6 +528,9 @@ func _unhandled_input(e):
     return
   if not tactics.active:
    match e.keycode:
+    KEY_F8:
+     relief.open(self)
+     return
     KEY_B:
      dispatch.bulletin(self)
      return
@@ -551,7 +559,7 @@ func _unhandled_input(e):
     return
    if not tactics.active and nav.at_port(self):
     match e.keycode:
-     KEY_N: sector.hail(ship)
+     KEY_N: sector.hail(ship,self)
      KEY_P:
       sector.inbound=not sector.inbound
       ship.speed=0.
@@ -635,13 +643,16 @@ func _unhandled_input(e):
   pitch=clamp(pitch-e.relative.y*.002,-1.15,1.15)
 
 func _process(dt):
- if chart.visible or atlas.visible: return
+ if chart.visible or atlas.visible:
+  relief.banner.hide()
+  return
  stars.seconds+=dt
  elapsed+=dt
  sound.update(self,dt)
  interior.tick(self,dt)
- sector.advance(dt)
+ sector.advance(dt,self)
  dispatch.tick(self,dt)
+ relief.tick(self,dt)
  if nav.destination>=0:
   nav.progress(self,dt)
   nav.render(self)
@@ -1033,7 +1044,7 @@ func check_interior():
  return true
 
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch() or not check_interior() or not decks.check(self):
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch() or not check_interior() or not decks.check(self) or not relief.check(self):
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -1072,7 +1083,7 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","mayday","approach","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1106,6 +1117,11 @@ func capture():
   if shot=="helm":
    select_ship(2)
    set_helm(true)
+  if shot=="mayday":
+   press_key(KEY_F8)
+   if relief.phase=="quiet": choose(0)
+  if shot=="approach":
+   choose(0)
   if shot=="atlas":
    press_key(KEY_G)
    press_key(KEY_RIGHT)
@@ -1163,6 +1179,10 @@ func mission_facts():
  fact+=" Current system is "+stars.STARS[sector.current].name+". "+sector.manifest()+"."
  fact+=stars.facts(sector.current)
  fact+=" "+dispatch.summary()+" Guild standing %d. Institute standing %d."%[dispatch.guild,dispatch.institute]
+ if relief.index>=0:
+  var casualty=sector.traffic[relief.index]
+  fact+=" "+casualty.call+" is disabled in "+sector.NAMES[casualty.id]+". Open Channel status "+relief.phase+"."
+ elif relief.result: fact+=" "+relief.result
  if sector.current>=3 and atlas.scans.has(sector.current*5+stars.local): fact+=" "+atlas.scan_report(self)
  if atlas.records.has(sector.current): fact+=" "+atlas.records[sector.current]
  if sample: fact+=" "+sample+" recorded a six-second silence at the buoy."
@@ -1306,7 +1326,7 @@ func update_flight():
  if helm:
   if atlas.target>=0: telemetry.text+="\nG   Continue to "+stars.STARS[atlas.target].name
   if sector.current==2 and not sample and not ending: telemetry.text+="\nF   Face listening buoy"
-  telemetry.text+="\nC   Formation   /   "+tactics.ORDERS[tactics.order]+"     •     T   Combat drill"
+  telemetry.text+="\nF8   Calls    •    C   Formation   /   "+tactics.ORDERS[tactics.order]+"     •     T   Combat drill"
   telemetry.text+="\n\n%+.1f m/s    •    "%ship.speed+task+"\nW/S   Thrust    Arrows   Steer    A/D   Roll    Space   Brake"
 
 func record_signal():

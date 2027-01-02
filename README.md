@@ -1,10 +1,20 @@
 # Meridian · First Light
 
-**0.9.7 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.8 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Open Channel
+
+Press **F8** on the bridge or in flight at Port Iris, Cygnus Relay or Nacre. Choose **Scan local traffic now** for the first incident. Otherwise the first call comes after 35 seconds at the helm in station orbit. The next check follows 100 seconds of station flight after resolution. New calls wait while the timed Linnet rescue is active.
+
+A civilian stops on its current route. Accept within 45 seconds or let the patrol divert. Accepting puts you at the helm facing the amber beacon. Use **W** to approach, hold **Space** to brake to 2 m/s or less and press **F8** within link range. At close range you can restart the drive for one Guild point or fit a recorder during restart for one Institute point. At +2 the Guild extends new calls from 90 to 105 seconds. The Institute extends assistance range by 15%.
+
+Passing or ignoring a call is free. Missing an accepted deadline costs one Guild point. The local patrol physically intercepts the civilian, even after you leave the system. Menus and drills pause deadlines. Travel counts. **F5** saves the incident and faction standings. **F9** restores them. Earlier saves start with a clear channel.
+
+The **I** chart shows up to three extra seconds of cooling on transfers to high-irradiance orbits. This is a fictional handling rule based on local stellar flux.
 
 ## Second Watch
 

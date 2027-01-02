@@ -94,9 +94,10 @@ func message(i,text,seconds=4.):
  radio[i]=text
  hold[i]=seconds
 
-func advance(dt):
+func advance(dt,g=null):
  for i in range(3): hold[i]-=dt
  for t in traffic:
+  if g and g.relief.blocked(g,t): continue
   if t.wait>0:
    t.wait-=dt
    continue
@@ -119,7 +120,7 @@ func advance(dt):
    message(i,t.call+"   /   Loaded "+GOODS[i]+". Returning to "+PORTS[i]+".")
   t.leg=(t.leg+1)%4
 
-func hail(v):
+func hail(v,g=null):
  var best=null
  var dist=INF
  for t in traffic:
@@ -129,6 +130,8 @@ func hail(v):
    best=t
    dist=d
  var reply="Patrolling the outer markers." if best.patrol else ("Carrying "+GOODS[current]+" to "+PORTS[current]+"." if best.loaded else "Empty hold. Out for another load.")
+ if g and g.relief.blocked(g,best):
+  reply="Diverting to assist." if best.patrol else "Drive offline. F8 for emergency channel."
  message(current,"%s   /   %d m   /   "%[best.call,dist]+reply,8.)
 
 func manifest():

@@ -75,3 +75,7 @@ func separation(i,a,b):
  var start=state(i,a).xy
  var end=state(i,b).xy
  return sqrt(pow(start[0]-end[0],2)+pow(start[1]-end[1],2))
+
+# Fictional thermal margins for compressed orbital arrivals.
+func cooling(i,j):
+ return clampf(log(maxf(1.,state(i,j).flux))*.72,0.,3.)

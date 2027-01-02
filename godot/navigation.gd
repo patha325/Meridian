@@ -46,7 +46,7 @@ func depart(g,j):
  var i=g.sector.current
  distance_au=g.stars.separation(i,g.stars.local,j)
  target_name=g.stars.WORLDS[i][j][0]
- duration=2.+1.4*sqrt(distance_au)
+ duration=2.+1.4*sqrt(distance_au)+g.stars.cooling(i,j)
  remaining=duration
  destination=j
  g.chart.hide()

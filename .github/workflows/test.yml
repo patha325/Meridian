@@ -68,6 +68,7 @@ jobs:
           grep -q 'range gate, rescue, discovery and return passed' /tmp/story.log
           grep -q 'checkpoint, deadline, rescue and both rewards passed' /tmp/story.log
           grep -q 'conference, checkpoint and bridge orders passed' /tmp/story.log
+          grep -q 'off-site patrol, checkpoint, link limits and both factions passed' /tmp/story.log
           grep -q 'lift, relief, roster and repairs passed' /tmp/story.log
           grep -q 'staffed consoles, door and audio buffer passed' /tmp/story.log
           grep -q 'three endings, trust and alert passed' /tmp/story.log
@@ -79,6 +80,7 @@ jobs:
         run: |
           python -m pip install Pillow
           timeout 360 xvfb-run -a /tmp/godot --audio-driver Dummy -- --capture 2>&1 | tee /tmp/render.log
+          test -s ../mayday.png && test -s ../approach.png
           test -s ../engineering.png && test -s ../sickbay.png && test -s ../lounge.png
           test -s ../passage.png && test -s ../officer.png && test -s ../office.png && test -s ../staff.png && test -s ../command.png && test -s ../dispatch.png && test -s ../atlas.png && test -s ../harbour.png && test -s ../astrometry.png && test -s ../iris.png && test -s ../cygnus.png && test -s ../routes.png && test -s ../drill.png && test -s ../bridge.png && test -s ../science.png && test -s ../exterior.png && test -s ../channel.png
           python -c "from PIL import Image,ImageChops; a,b=[Image.open('../'+s+'.png').convert('L') for s in ('bridge','science')]; assert sum(ImageChops.difference(a,b).histogram()[32:]) > a.width*a.height*0.15"
@@ -88,6 +90,8 @@ jobs:
           name: First-Light-frames
           path: |
             bridge.png
+            mayday.png
+            approach.png
             engineering.png
             sickbay.png
             lounge.png
@@ -117,7 +121,7 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.9.7-preview-Windows
+          name: Meridian-0.9.8-preview-Windows
           path: |
             build/
             dialogue/*.py

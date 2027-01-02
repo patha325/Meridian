@@ -111,6 +111,7 @@ func _draw():
   draw_rect(box,INK)
   label(box.position.x+5,box.position.y+18,caption,17,TEAL if j==selected else PAPER)
  var route="Current orbit" if selected==stars.local else "Space   /   Fly squadron     %.3f AU"%stars.separation(i,stars.local,selected)
+ if selected!=stars.local and stars.cooling(i,selected)>=.05: route+="    +%.1f s cooling"%stars.cooling(i,selected)
  if offset!=0.: route="Home   /   Return to live time before flying"
  label(52,693,route,19,TEAL)
  label(540,693,"Log radius   /   Enlarged bodies",16,ICE)
