@@ -1,6 +1,6 @@
 # Meridian · First Light
 
-**0.7.0 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.8.0 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
@@ -10,11 +10,11 @@ Import [project.godot](godot/project.godot) in Godot 4.5 or later and press F5. 
 
 Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q quits from the bridge.
 
-Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. The story is scripted and trust lasts for the encounter. The Godot preview has a walkable bridge and a conversation scene. Fleet combat, away missions, audio and campaign saves remain in the browser demo.
+Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. The story is scripted and trust lasts for the encounter. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions, audio and campaign saves remain in the browser demo.
 
 ## Fly the squadron
 
-Press **V** on the bridge to inspect your ship. Orbit with the mouse and zoom with the wheel. Use **Tab** to cycle ships or select one by number. **H** switches between inspection and helm. Each hull retains its position and orientation. Handing off control stops the previous ship. **V** returns you to Meridian’s bridge.
+Press **V** on the bridge to inspect your ship. Orbit with the mouse and zoom with the wheel. Use **Tab** to cycle ships or select one by number. **H** switches between inspection and helm. Each hull retains its position and orientation. With Hold selected, handing off control stops the previous ship. **V** returns you to Meridian’s bridge.
 
 | Key | Ship | Class | Top speed | Passive range |
 | --- | --- | --- | --- | --- |
@@ -27,6 +27,25 @@ For a first flight, press **V → 3 → H → F** to face the gold listening buo
 The optional recording appears in **J** and Sen’s briefing. Ask Sen to play back the recording to verify the evidence. The flight is optional and every ending is still available from the bridge alone.
 
 Ship specifications and class fittings live in [ship.gd](godot/ship.gd). The roster and initial deployment are in [bridge.gd](godot/bridge.gd). Run `godot --headless -- --test` from godot/ after importing.
+
+## Squadron orders and combat training
+
+From the bridge press **V → H**. Press **C** to cycle Hold, Wedge and Line abreast. Wingmates follow the current helm at their own speed, so a fast escort can outrun its formation. Movement pauses in inspection and on the bridge.
+
+Press **T** at the helm to start a separate two-drone simulation. It begins at yellow alert with weapons under manual control. Try **R**, **G**, then hold **Enter** for a coordinated attack. The orange ring marks the selected drone. Weapons track in every direction within range.
+
+| Control | Effect |
+| --- | --- |
+| B / F | Cycle targets / face selected drone |
+| G | Toggle autonomous wing fire on the selected target |
+| R / Y | Red for stronger, faster fire / yellow for faster shield regeneration |
+| X | Restore up to 45 points to the weakest subsystem. The squadron repair team needs eight seconds between repairs. |
+| Tab or 1–3 | Take the helm of a surviving ship |
+| T / V | Restore patrol / restore patrol and return to the bridge |
+
+Drones pursue the closest ship. Turn a fresh shield toward incoming fire. Penetrating hits damage hull and one subsystem. Bow hits reduce firepower, stern and underside hits reduce speed, and other hits shorten targeting range. The helm transfers automatically when your ship is disabled. Disable both drones to win. Losing all three ships ends the exercise.
+
+Training uses temporary positions, damage and alert settings. Ending the drill restores the original ships and formation. Sen’s trust, the recording and story decisions remain unchanged. The simulation currently uses direct-fire beams, scripted wing pilots and no ship collisions.
 
 ## Following the signal
 

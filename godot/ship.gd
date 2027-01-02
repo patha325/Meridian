@@ -48,13 +48,14 @@ var spec: Dictionary
 var role: String
 var speed:=0.0
 
-func steer(dt:float,axes:Vector3,throttle:float,brake:bool):
+func steer(dt:float,axes:Vector3,throttle:float,brake:bool,drive:float=1.):
  var step=axes.limit_length()*spec.turn*dt
  basis=(basis*Basis.from_euler(step)).orthonormalized()
  if brake:
   speed=move_toward(speed,0.,dt*spec.speed*2.)
  else:
   speed=clampf(speed+throttle*dt*spec.speed*.7,-spec.speed*.4,spec.speed)
+ speed=clampf(speed,-spec.speed*.4*drive,spec.speed*drive)
  position+=basis.z*speed*dt
 
 func construct(root,registry:String,kind:String):

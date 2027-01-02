@@ -33,6 +33,7 @@ const Hull=preload("res://ship.gd")
 var fleet=[]
 var ship
 var helm=false
+var tactics=preload("res://tactics.gd").new()
 var deck=Node3D.new()
 var space=Node3D.new()
 var buoy=Node3D.new()
@@ -417,6 +418,29 @@ func _unhandled_input(e):
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
    return
+  if outside and helm:
+   if e.keycode==KEY_T:
+    if tactics.active: tactics.finish(self)
+    else: tactics.begin(self)
+    return
+   if e.keycode==KEY_C:
+    tactics.order=(tactics.order+1)%tactics.ORDERS.size()
+    return
+   if tactics.active:
+    if e.keycode==KEY_V: tactics.finish(self)
+    elif e.keycode==KEY_TAB:
+     for step in range(1,fleet.size()+1):
+      var index=(fleet.find(ship)+step)%fleet.size()
+      if fleet[index].visible:
+       select_ship(index)
+       break
+     return
+    elif e.keycode>=KEY_1 and e.keycode<=KEY_3:
+     if fleet[e.keycode-KEY_1].visible: select_ship(e.keycode-KEY_1)
+     return
+    elif e.keycode!=KEY_Q:
+     tactics.controls(self,e.keycode)
+     return
   if e.keycode==KEY_J:
    var log_text="01    Nacre   /   A repeating pattern was detected in the vents. It followed us into orbit."
    if sample: log_text+="\n\nPassive scan   /   "+sample+" recorded six seconds of silence between pulse groups."
@@ -470,7 +494,12 @@ func _process(dt):
  if outside:
   if helm:
    var axes=Vector3(key_axis(KEY_DOWN,KEY_UP),key_axis(KEY_LEFT,KEY_RIGHT),key_axis(KEY_D,KEY_A))
-   ship.steer(minf(dt,.05),axes,key_axis(KEY_W,KEY_S),Input.is_key_pressed(KEY_SPACE))
+   var step=minf(dt,.05)
+   if not tactics.active or not tactics.result:
+    ship.steer(step,axes,key_axis(KEY_W,KEY_S),Input.is_key_pressed(KEY_SPACE),tactics.drive(ship))
+   if tactics.active:
+    tactics.tick(self,step,Input.is_key_pressed(KEY_ENTER))
+   else: tactics.formation(self,step)
    position_orbit()
    update_flight()
   return
@@ -544,8 +573,58 @@ func check_fleet():
  print("Fleet: three classes, helm, range gates and bridge return passed")
  return true
 
+func check_drill():
+ var before=mission_facts()
+ var old=fleet[2].transform
+ press_key(KEY_V)
+ press_key(KEY_3)
+ press_key(KEY_H)
+ press_key(KEY_C)
+ var initial=fleet[0].position
+ tactics.formation(self,.2)
+ if initial==fleet[0].position: return false
+ press_key(KEY_T)
+ if not tactics.active or ship!=fleet[0]: return false
+ var u=tactics.units[ship]
+ for i in range(3):
+  var axis=Vector3.ZERO
+  axis[i]=1.
+  if tactics.face(ship,axis)!=2*i or tactics.face(ship,-axis)!=2*i+1: return false
+ tactics.hit(ship,Vector3.BACK,80.)
+ if u.faces[4]!=0 or u.faces[5]!=65 or u.systems[0]!=70 or u.hp!=105: return false
+ press_key(KEY_X)
+ if u.systems[0]!=100 or tactics.repair<=0: return false
+ tactics.hit(ship,Vector3.FORWARD,85.)
+ tactics.hit(ship,Vector3.UP,85.)
+ if tactics.drive(ship)>=1. or tactics.weapon_range(ship)>=82.: return false
+ press_key(KEY_B)
+ press_key(KEY_F)
+ if tactics.target!=1 or ship.basis.z.dot(ship.position.direction_to(tactics.drones[1].node.position))<.99: return false
+ press_key(KEY_G)
+ press_key(KEY_R)
+ for i in range(400): tactics.tick(self,.05,true)
+ if not tactics.result.contains("complete"): return false
+ press_key(KEY_T)
+ if ship!=fleet[2] or ship.transform!=old or tactics.active or tactics.order!=1: return false
+ press_key(KEY_T)
+ for v in fleet:
+  tactics.units[v].faces.fill(0.)
+  tactics.units[v].hp=1.
+ for i in range(220): tactics.tick(self,.05,false)
+ if not tactics.result.contains("failed"): return false
+ press_key(KEY_V)
+ if tactics.active or outside or before!=mission_facts() or not buoy.visible: return false
+ for v in fleet:
+  if not v.visible: return false
+ fleet[0].position=initial
+ fleet[1].position=Vector3(-15,3,7)
+ ship=fleet[0]
+ tactics.order=0
+ print("Drill: formation, shields, systems, victory, defeat and restore passed")
+ return true
+
 func check_story():
- if not check_fleet():
+ if not check_fleet() or not check_drill():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -584,7 +663,7 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science","exterior","fleet","helm","channel"]:
+ for shot in ["bridge","science","exterior","fleet","helm","drill","channel"]:
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -596,7 +675,13 @@ func capture():
   if shot=="helm":
    select_ship(2)
    set_helm(true)
+  if shot=="drill":
+   press_key(KEY_T)
+   press_key(KEY_R)
+   press_key(KEY_G)
+   tactics.fire(self,ship)
   if shot=="channel":
+   tactics.finish(self)
    set_exterior(false)
    advanced()
   if shot=="science":
@@ -725,6 +810,10 @@ func set_helm(enable):
  telemetry.show()
 
 func update_flight():
+ if tactics.active:
+  telemetry.text=tactics.readout(ship)
+  prompt.text="ENTER   FIRE     •     TAB   SHIP     •     T   END DRILL     •     V   BRIDGE"
+  return
  var r=ship.position.distance_to(buoy.position)
  var task="Nacre buoy    %d m    /    scan within %d m"%[ceil(r),ship.spec.range]
  if ending: task="First Light complete    /    J   Log"
@@ -732,6 +821,7 @@ func update_flight():
  elif helm and r<=ship.spec.range: task="E    Record the pulse passively"
  telemetry.text="01   Meridian     02   Kestrel     03   Tern\n%s   ·   %d m/s max   ·   %d m sensors"%[ship.role,ship.spec.speed,ship.spec.range]
  if helm:
+  telemetry.text+="\nC   Formation   /   "+tactics.ORDERS[tactics.order]+"     •     T   Combat drill"
   telemetry.text+="\n\n%+.1f m/s    •    "%ship.speed+task+"\nW/S   Thrust    Arrows   Steer    A/D   Roll    Space   Brake"
 
 func record_signal():
@@ -743,6 +833,8 @@ func position_orbit():
  if helm:
   camera.position=ship.position+ship.basis*Vector3(0,5,-17)*ship.spec.size
   camera.look_at(ship.position+ship.basis.z*9,ship.basis.y)
+  if tactics.shake>0.:
+   camera.position+=ship.basis*Vector3(sin(elapsed*94.),cos(elapsed*79.),0)*tactics.shake*1.6
   return
  var axis=Vector3(sin(orbit_angle)*cos(elevation),sin(elevation),cos(orbit_angle)*cos(elevation))
  camera.position=ship.position+ship.basis*axis*distance*ship.spec.size
