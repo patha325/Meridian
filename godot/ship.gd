@@ -100,6 +100,19 @@ func construct(root,registry:String,kind:String):
   root.oval(scar,Vector3.ZERO,Vector3(1.48,.13,.69),INK)
   for n in range(5):
    root.box(scar,Vector3(.18*n-.36,.063,.078*sin(n*3.9)),Vector3(.24,.049,.075),Color("ff682e"),true).rotation.y=.41*sin(n)
+ # Recessed observation gallery and paired navigation lamps.
+ band(s,.706,1.17,.029,LAMP,true)
+ for side in [-1,1]:
+  var lamp=Color("f23c29") if side>0 else Color("4cffa4")
+  root.oval(s,Vector3(side*4.79,.019,0),Vector3(.124,.105,.23),lamp,true)
+  for n in range(8):
+   var a=.4+n*.32
+   var x=side*3.97*sin(a)
+   var z=3.25*cos(a)
+   var hatch=root.group(s,Vector3(x,.311,z))
+   hatch.rotation.y=a*side
+   root.box(hatch,Vector3.ZERO,Vector3(.23,.046,.16),EDGE)
+   root.box(hatch,Vector3(0,.026,0),Vector3(.153,.013,.047),INK)
  var nameplate=Label3D.new()
  nameplate.text=registry.to_upper()
  nameplate.font_size=68
@@ -145,7 +158,17 @@ func construct(root,registry:String,kind:String):
    strip.rotation.y=.041*d
    root.box(strip,Vector3.ZERO,Vector3(.105,.32,5.84),INK)
    root.box(strip,Vector3(.058*d,0,0),Vector3(.032,.119,5.55),PLASMA,true)
-  root.oval(pod,Vector3(0,0,-4.57),Vector3(.49,.49,.28),PLASMA,true)
+  # Layered exhaust vanes frame a luminous core. Scale along the engine axis.
+  for n in range(4):
+   face(pod,Vector3(0,0,-4.03-.17*n),.39-.034*n,.038,INK if n%2==0 else EDGE)
+  face(pod,Vector3(0,0,-4.58),.25,.035,PLASMA,true)
+  var nozzle=root.oval(pod,Vector3(0,0,-4.84),Vector3(.38,.38,.24),Color("8cfaff"),true)
+  drive_lights.append(nozzle)
+  for d in [-1,1]:
+   for k in range(10):
+    root.box(pod,Vector3(d*(.488+.015*k),0,-2.83+k*.48),Vector3(.064,.285,.038),EDGE)
+  for n in range(3):
+   root.box(model,Vector3(sign_x*(.115+n*.178),-.76,-5.42+n*.14),Vector3(.2,.084,.085),Color("ff6638"),true)
 
   if kind=="Escort":
    # Short paired outboard impulse housings.
@@ -160,3 +183,10 @@ func construct(root,registry:String,kind:String):
    root.box(model,Vector3(i*.42,1.08,-4.38),Vector3(.32,.17,.06),PLASMA,true)
   root.oval(model,Vector3(0,1.08,-4),Vector3(2.3,.75,2.3),INK)
   band(model,1.27,1.,.045,PLASMA,true).position.z=-4
+
+var drive_lights=[]
+func drive_glow(transit):
+ var power=maxf(transit,absf(speed)/spec.speed)
+ for nozzle in drive_lights:
+  nozzle.scale.z=.24+power*.78+transit*3.4
+  nozzle.position.z=-4.62-.32*nozzle.scale.z

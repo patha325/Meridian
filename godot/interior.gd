@@ -18,51 +18,98 @@ func officer(g,pos):
  var cloth=Color("17344c")
  var trim=ACCENTS[idx]
  var skin=SKIN[idx]
- var hair=[Color("17171d"),Color("502d23"),Color("302222"),Color("1c1c20")][idx]
  var body=g.group(root,Vector3(0,1.02,0))
- g.oval(body,Vector3.ZERO,Vector3(.58,.88,.4),cloth)
- g.oval(body,Vector3(0,.222,0),Vector3(.69,.265,.405),trim)
- g.drum(body,.355,.17,.1,cloth,.89)
- g.ring(body,.406,.149,.009,g.GOLD)
- g.box(body,Vector3(.16,.233,-.19),Vector3(.087,.025,.02),g.LIGHT,true)
- g.drum(body,.44,.103,.15,skin)
+ profile(g,body,[[-.407,.201,-.16,.144],[-.24,.211,-.151,.131],[.058,.252,-.176,.148],[.173,.274,-.172,.142]],cloth)
+ profile(g,body,[[.161,.275,-.173,.143],[.242,.288,-.166,.149],[.282,.233,-.141,.135],[.312,.122,-.116,.114]],trim)
+ g.drum(body,.337,.126,.055,cloth,.89)
+ g.ring(body,.361,.114,.005,g.GOLD)
+ g.box(body,Vector3(0,-.018,-.165),Vector3(.009,.354,.009),trim)
+ for pin in range(3):
+  g.oval(body,Vector3(.093+.021*pin,.218,-.153+.006*pin),Vector3.ONE*.017,g.GOLD)
+ g.drum(body,.418,.085,.179,skin)
  var head=g.group(body,Vector3(0,.6,-.035))
  heads.append(head)
- g.oval(head,Vector3.ZERO,Vector3(.355,.443,.39),skin)
- g.oval(head,Vector3(0,-.076,-.049),Vector3(.287,.254,.30),skin)
- g.oval(head,Vector3(0,-.028,-.195),Vector3(.048,.078,.057),skin)
- g.oval(head,Vector3(0,-.112,-.183),Vector3(.10,.017,.017),skin.darkened(.41))
- g.oval(head,Vector3(0,.103,.037),Vector3(.381,.31,.405),hair)
- g.oval(head,Vector3(0,.02,.113),Vector3(.32,.276,.23),hair)
- if idx==2:
-  for i in range(7):
-   var a=TAU*i/7.
-   g.oval(head,Vector3(.064*cos(a),.045+.063*sin(a),.237),Vector3(.139,.15,.15),hair.lightened(.018*i))
- if idx==1: g.oval(head,Vector3(0,.132,.09),Vector3(.425,.35,.386),hair)
- if idx==3: g.oval(head,Vector3(0,-.127,-.044),Vector3(.301,.194,.314),hair)
+ portrait(g,head,idx)
  for side in [-1,1]:
-  g.oval(head,Vector3(.165*side,-.013,.003),Vector3(.061,.108,.055),skin)
-  var eye=g.group(head,Vector3(.072*side,.011,-.181))
-  eyes.append(eye)
-  g.oval(eye,Vector3.ZERO,Vector3(.064,.029,.016),Color("ebdbca"))
-  g.oval(eye,Vector3(0,0,-.008),Vector3(.022,.025,.009),g.INK)
-  g.oval(head,Vector3(.069*side,.053,-.179),Vector3(.083,.017,.021),hair).rotation.z=.12*side
-  g.oval(head,Vector3(.173*side,-.022,.026),Vector3(.035,.07,.07),g.INK)
-  g.oval(head,Vector3(.19*side,-.022,.026),Vector3(.012,.025,.025),g.ICE,true)
-  g.oval(body,Vector3(.294*side,.058,-.084),Vector3(.175,.49,.20),cloth).rotation.x=.47
-  g.oval(body,Vector3(.296*side,.20,-.009),Vector3(.18,.19,.211),trim)
+  g.oval(body,Vector3(.294*side,.058,-.084),Vector3(.151,.49,.174),cloth).rotation.x=.47
+  g.oval(body,Vector3(.296*side,.20,-.009),Vector3(.155,.17,.176),trim)
   var elbow=g.group(body,Vector3(.293*side,-.111,-.202))
   hands.append(elbow)
-  g.oval(elbow,Vector3(0,0,-.226),Vector3(.151,.167,.56),cloth)
+  g.oval(elbow,Vector3(0,0,-.226),Vector3(.124,.132,.55),cloth)
   for n in range(2):
    g.ring(elbow,0,.068,.011,g.GOLD).rotation.x=PI/2
    elbow.get_child(-1).position.z=-.375-n*.045
-  g.oval(elbow,Vector3(0,.018,-.53),Vector3(.131,.091,.204),skin)
+  g.oval(elbow,Vector3(0,.018,-.53),Vector3(.117,.067,.18),skin)
   for finger in range(4):
    g.oval(elbow,Vector3((finger-1.5)*.028,.01,-.619),Vector3(.027,.041,.105),skin)
   g.oval(root,Vector3(side*.16,.66,-.28),Vector3(.24,.23,.7),cloth)
   g.oval(root,Vector3(side*.16,.38,-.54),Vector3(.22,.61,.215),cloth)
   g.oval(root,Vector3(side*.16,.116,-.61),Vector3(.225,.17,.39),g.INK)
+
+ matte(root)
+
+# Sections specify height, half-width and front/back depth. Broad cheek
+# planes flatten into the chin, keeping the jaw distinct from the neck.
+func section(row,a):
+ return Vector3(row[1]*sin(a),row[0],lerpf(row[2],row[3],.5-.5*cos(a)))
+
+func profile(g,parent,rows,color):
+ var mesh=SurfaceTool.new()
+ mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+ for j in range(rows.size()-1):
+  for n in range(32):
+   for k in [0,2,1,1,2,3]:
+    mesh.add_vertex(section(rows[j+(k>>1)],TAU*(n+(k&1))/32.))
+ mesh.index()
+ mesh.generate_normals()
+ var item=g.place(parent,mesh.commit(),Vector3.ZERO,color)
+ item.material_override=item.material_override.duplicate()
+ item.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+ return item
+
+func portrait(g,head,idx):
+ var skin=SKIN[idx]
+ var hair=[Color("27212a"),Color("63392e"),Color("342525"),Color("26222b")][idx]
+ var jaw=[.111,.118,.098,.124][idx]
+ profile(g,head,[[-.183,.006,-.131,-.109],[-.173,.062,-.158,-.026],[-.122,jaw,-.168,.068],[-.064,.142,-.175,.135],[-.022,.155,-.178,.167],[.018,.152,-.165,.18],[.055,.15,-.177,.184],[.118,.143,-.153,.163],[.167,.106,-.112,.125],[.202,.005,-.014,.016]],skin)
+ profile(g,head,[[-.062,.018,-.197,-.148],[-.05,.034,-.221,-.146],[-.033,.024,-.219,-.143],[.04,.015,-.172,-.134]],skin)
+ g.oval(head,Vector3(0,-.099,-.168),Vector3(.099,.012,.014),skin.darkened(.42))
+ g.oval(head,Vector3(0,-.107,-.165),Vector3(.078,.012,.015),skin.darkened(.19))
+ profile(g,head,[[.088,.154,-.167,.192],[.139,.152,-.148,.188],[.19,.114,-.106,.151],[.222,.048,-.045,.079],[.227,0.,.018,.018]],hair)
+ g.oval(head,Vector3(0,.039,.096),Vector3(.307,.33,.213),hair)
+ for side in [-1,1]:
+  var temple=g.oval(head,Vector3(.134*side,.066,.007),Vector3(.061,.177,.224),hair)
+  temple.rotation.x=-.26
+  g.oval(head,Vector3(.151*side,-.024,.005),Vector3(.042,.104,.056),skin)
+  var eye=g.group(head,Vector3(.063*side,.005,-.155))
+  eye.rotation.y=-side*.38
+  eyes.append(eye)
+  g.oval(eye,Vector3.ZERO,Vector3(.059,.021,.015),Color("d9cac0"))
+  g.oval(eye,Vector3(0,0,-.007),Vector3(.021,.022,.008),Color("342b2a"))
+  g.oval(eye,Vector3(.004,.004,-.011),Vector3.ONE*.005,g.WHITE)
+  g.oval(head,Vector3(.065*side,.042,-.16),Vector3(.087,.012,.014),hair).rotation.y=-side*.38
+  g.oval(head,Vector3(.169*side,-.027,.007),Vector3(.019,.059,.044),g.INK)
+  g.oval(head,Vector3(.18*side,-.027,.007),Vector3(.007,.024,.016),g.ICE,true)
+ if idx==2:
+  g.oval(head,Vector3(0,.087,.211),Vector3(.214,.196,.183),hair)
+  var tie=g.ring(head,0,.086,.006,g.GOLD)
+  tie.position=Vector3(0,.08,.168)
+  tie.rotation.x=PI/2
+ elif idx==1:
+  g.oval(head,Vector3(.024,.158,-.043),Vector3(.306,.14,.278),hair).rotation.z=.15
+ elif idx==3:
+  profile(g,head,[[-.191,.016,-.126,-.092],[-.173,.083,-.165,-.024],[-.121,.129,-.17,.071],[-.088,.139,-.159,.088]],hair)
+
+func matte(node):
+ if node is MeshInstance3D and node.material_override is StandardMaterial3D:
+  var mat=node.material_override
+  if not mat.emission_enabled:
+   mat=mat.duplicate()
+   mat.roughness=.83
+   mat.metallic=0.
+   mat.metallic_specular=.18
+   node.material_override=mat
+ for child in node.get_children(): matte(child)
 
 func label(g,parent,txt,p,sz):
  var n=Label3D.new()
@@ -120,6 +167,20 @@ func install(g):
  g.box(deck,Vector3(0,3.6,9.1),Vector3(3.36,1.18,2.6),g.WHITE)
  g.box(deck,Vector3(0,3.39,7.79),Vector3(3.36,.5,.15),g.INK)
  label(g,deck,"01     /     READY ROOM",Vector3(0,3.38,7.69),.004).rotation.y=PI
+ # Recessed overhead bays and edge lighting frame the forward glass.
+ for side in [-1,1]:
+  for n in range(6):
+   var rib=g.group(deck,Vector3.ZERO)
+   rib.rotation.y=side*(.91+n*.237)
+   g.box(rib,Vector3(0,3.98,-7.41),Vector3(1.59,.48,.68),g.INK)
+   g.box(rib,Vector3(0,3.74,-7.13),Vector3(1.29,.032,.136),g.ICE,true)
+   g.box(rib,Vector3(0,.27,-7.82),Vector3(1.79,.043,.19),g.ICE,true)
+  var pool=OmniLight3D.new()
+  pool.position=Vector3(2.5*side,1.84,-2.62)
+  pool.light_color=Color("72dafe")
+  pool.light_energy=.34
+  pool.omni_range=1.76
+  deck.add_child(pool)
  for n in range(32):
   var strut=g.group(deck,Vector3.ZERO)
   strut.rotation.y=TAU*n/32
@@ -145,7 +206,7 @@ func tick(g,dt):
   var focused=g.dialogue.visible and g.watch.speaker==[3,1,0,2][j]
   h.rotation.y=lerp_angle(h.rotation.y,facing if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
   h.rotation.x=-.14+.055*sin(1.4*t+j)
-  h.position.y=.6+.008*sin(1.85*t+j)
+  h.position.y=.604+.008*sin(1.85*t+j)
   for k in range(2):
    eyes[j*2+k].scale.y=.08 if fmod(t+j*.72,3.8)<.115 else 1.
    var phase=t*(3.7+.3*j)+k*PI+j

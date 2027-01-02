@@ -101,3 +101,11 @@ func render(g):
  shader.set_shader_parameter("transit",transit)
  shader.set_shader_parameter("companion_phase",time*TAU/(86400.*365.25*sqrt(pow(120.,3)/1.78)))
  g.sunlight.basis=Basis.looking_at(-light,Vector3.UP)
+ shader.set_shader_parameter("ocean",i==2 and j==2)
+ shader.set_shader_parameter("drift",fposmod(time*.001,1000.))
+ shader.set_shader_parameter("passage",1.-remaining/duration if destination>=0 else 0.)
+ shader.set_shader_parameter("axis",-g.camera.global_basis.z)
+ g.camera.fov=65.+14.*transit*transit
+ g.sunlight.visible=g.outside
+ for craft in g.fleet:
+  craft.drive_glow(transit)

@@ -28,6 +28,10 @@ uniform float spin;
 uniform float sun_radius;
 uniform float companion_phase;
 uniform float transit;
+uniform float passage;
+uniform vec3 axis;
+uniform bool ocean;
+uniform float drift;
 uniform bool flight;
 uniform bool giant;
 
@@ -48,6 +52,13 @@ void sky(){
  vec3 cell=floor(d*480.);
  float s=hash(cell.xy+cell.z*vec2(17.,31.));
  vec3 c=vec3(.003,.011,.029)+vec3(.005,.033,.052)*noise2((d.xy+d.z*.5)*7.)+step(.998,s)*vec3(.65);
+ // Faint dust lane and two stellar populations.
+ float lane=exp(-abs(dot(d,normalize(vec3(.39,.84,.21))))*7.);
+ float dust_field=noise2(d.xy*14.+d.z*5.);
+ c+=vec3(.066,.081,.134)*lane*(.24+dust_field);
+ vec3 fine=floor(d*870.);
+ float dot_star=hash(fine.xy+fine.z*vec2(23.,17.));
+ c+=step(.994,dot_star)*mix(vec3(.14,.27,.54),vec3(.48,.36,.19),s);
  c+=sparkle(d,sunward,primary,sun_radius);
  if(system_id==0){
   vec3 binary=normalize(vec3(.57*cos(companion_phase),-.035,1.+.44*sin(companion_phase)));
@@ -57,7 +68,11 @@ void sky(){
  float m=sphere_hit(d,moon,giant?.094:.23);
  vec3 tilt=normalize(vec3(.31,1.,-.28));
  float limb=length(cross(d,planet))-1.;
- if(dot(d,planet)>0.) c+=mix(albedo,vec3(.7,.92,1.),.43)*.45*exp(-abs(limb)*72.);
+ vec3 scatter=ocean?vec3(.13,.62,1.):mix(albedo,vec3(.55,.79,1.),.48);
+ if(dot(d,planet)>0. && limb>0.){
+  float arc=clamp(dot(normalize(d*dot(d,planet)-planet),sunward)+.23,.035,1.);
+  c+=scatter*arc*(.54*exp(-limb*39.)+.58*exp(-limb*201.));
+ }
  if(t<1e4){
   vec3 n=normalize(d*t-planet);
   float lighting=dot(n,sunward);
@@ -68,16 +83,40 @@ void sky(){
   vec3 surface;
   if(giant){
    float lat=dot(n,tilt);
-   float band=sin(72.*lat+5.*a)+.43*sin(183.*lat+8.*a);
+   float belt=lat+.028*(a-.5)+.013*noise2(q*21.);
+   float band=sin(72.*belt)+.48*sin(185.*belt+7.*a);
    surface=mix(albedo*.37,vec3(.98,.89,.73),smoothstep(-1.35,1.4,band));
-   surface*=.74+.4*a;
+   surface*=.64+.62*a+.12*noise2(q*86.);
+   float den=dot(sunward,tilt);
+   if(abs(den)>.001){
+    float k=-dot(n,tilt)/den;
+    float r=length(n+k*sunward);
+    if(k>0. && r>1.24 && r<2.08 && abs(r-1.72)>.034) surface*=.56+.12*sin(153.*r);
+   }
   }else{
-   float b=clouds(q*15.+a*2.);
+   float terrain=clouds(q*13.+a*2.);
+   float land=smoothstep(.57,.593,a*.68+terrain*.32);
    surface=albedo*(.48+.92*a);
-   surface=mix(surface,vec3(.87,.94,.98),smoothstep(.46,.69,b+.15*sin(a*12.)));
+   if(ocean){
+    vec3 sea=mix(vec3(.012,.098,.225),vec3(.025,.69,.69),smoothstep(.31,.59,a*.68+terrain*.32));
+    surface=mix(sea,mix(vec3(.11,.29,.22),vec3(.73,.64,.41),terrain),land);
+    surface+=vec3(1.,.92,.76)*(1.-land)*pow(max(0.,dot(reflect(-sunward,n),-d)),84.)*.74;
+   }
+   vec2 weather=q*6.4+vec2(drift,.09*sin(drift));
+   float field=clouds(weather+vec2(a,-terrain)*1.6);
+   float cover=smoothstep(.49,.69,field+.076*sin(dot(n,tilt)*27.+a*8.));
+   float vapor=cover*(.69+.38*noise2(weather*14.));
+   surface=mix(surface*(1.-.24*cover),vec3(.96,.98,1.),vapor);
+   if(ocean){
+    float cities=step(.921,hash(floor(q*315.)))*land*smoothstep(.52,.68,terrain)*(1.-cover);
+    surface+=vec3(1.,.62,.21)*cities*4.*(1.-smoothstep(-.23,-.02,lighting));
+   }
   }
-  c=surface*(.045+.97*smoothstep(-.09,.92,lighting))*primary;
-  c+=mix(albedo,vec3(.66,.88,1.),.52)*rim*(.25+.8*max(0.,lighting));
+  float day=smoothstep(-.115,.86,lighting);
+  c=surface*(.055+.97*sqrt(day))*mix(primary,vec3(1.),.54);
+  float horizon=1.-clamp(dot(n,-d),0.,1.);
+  c+=scatter*(rim+.19*horizon*horizon)*(.042+.95*smoothstep(-.25,.78,lighting));
+  c+=vec3(.68,.24,.085)*exp(-abs(lighting)*17.)*(.09+.39*rim);
  }
  if(m<t && m<1e4){
   vec3 n=normalize(m*d-moon);
@@ -93,10 +132,18 @@ void sky(){
   }
  }
  if(transit>0.){
-  float a=atan(d.y,d.x);
-  float ray=hash(vec2(floor(a*360.),7.));
-  float pulse=fract(ray*17.+length(d.xy)*1.6-transit*2.);
-  c=mix(c,vec3(.012,.065,.16)+vec3(.28,.65,.95)*pow(pulse,9.)*step(.76,ray),smoothstep(0.,.42,transit));
+  vec3 right=normalize(cross(axis,abs(axis.y)>.99?vec3(1.,0.,0.):vec3(0.,1.,0.)));
+  vec2 screen=vec2(dot(d,right),dot(d,cross(right,axis)));
+  float theta=atan(screen.y,screen.x);
+  float r=length(screen);
+  float ray=hash(vec2(floor(theta*310.),7.));
+  float streak=fract(ray*17.+sqrt(r)*2.6-passage*5.);
+  float veil=smoothstep(0.,.55,transit);
+  vec3 speed=vec3(.008,.025,.077)+vec3(.09,.28,.46)*exp(-r*4.);
+  speed+=mix(vec3(.14,.44,.98),vec3(.79,.94,1.),ray)*pow(streak,8.)*step(.69,ray)*smoothstep(.04,.41,r);
+  speed+=vec3(.037,.135,.22)*pow(.5+.5*cos(theta*27.+r*3.),8.)*r;
+  c=mix(c,speed,veil);
+  c+=vec3(.22,.37,.45)*exp(-abs(passage-.88)*28.);
  }
  COLOR=c;
 }

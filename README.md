@@ -1,10 +1,18 @@
 # Meridian · First Light
 
-**0.9.8 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.9 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Orbital views
+
+Press **F10** while walking or flying to hide the HUD. Movement, steering, braking and camera controls still work. Press **F10** again to restore the instruments. Other command keys restore them automatically. Time and rescue deadlines continue while the HUD is hidden.
+
+For a scenic flight, start at Nacre, press **I**, select Harbour with the arrow keys and press **Space**. The drive cores brighten as the lens widens, then the view settles over the ring plane. Switch between ships with **Tab**. Use **H** for exterior inspection and move the mouse to orbit the ship.
+
+The sky uses procedural weather and an approximation of atmospheric scattering. Nacre has shallow seas and night lights. Gas giants cast shadows on their rings and the rings shade the cloud tops. The procedural crew models use shaped faces, separate hair and matte uniform materials.
 
 ## Open Channel
 

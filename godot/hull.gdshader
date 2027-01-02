@@ -8,10 +8,16 @@ void fragment(){
  float row=floor(r*42.);
  vec2 id=vec2(floor(sector*max(8.,row*5.)),row);
  float tile=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.);
- vec3 hull=mix(vec3(.64,.69,.74),vec3(.91,.91,.86),tile);
+ vec3 hull=mix(vec3(.46,.52,.62),vec3(.79,.81,.82),tile);
  float seam=smoothstep(.41,.5,abs(fract(r*22.)-.5));
  float spoke=smoothstep(.46,.5,abs(fract(sector*32.)-.5));
- hull*=1.-.19*seam-.20*spoke;
+ float aa=1.-smoothstep(.005,.037,fwidth(r));
+ hull*=1.-aa*(.24*seam+.22*spoke);
+ float bays=fract(sector*24.);
+ if(r>.327 && r<.353 && bays>.17 && bays<.74){
+  hull=mix(hull,vec3(.082,.137,.19),.82);
+  if(bays<.63 && fract(bays*8.)>.43) EMISSION=vec3(.28,.65,.95);
+ }
  if(r>.455 && r<.469) hull=vec3(.36,.43,.48);
  if(r>.476 && r<.48) hull=vec3(.71,.49,.21);
  if(abs(local.y)<.076){
@@ -21,6 +27,6 @@ void fragment(){
   }
  }
  ALBEDO=hull;
- ROUGHNESS=.43;
+ ROUGHNESS=.34+.21*tile;
  METALLIC=.23;
 }

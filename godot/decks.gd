@@ -98,11 +98,12 @@ func rider(g,room,i,side):
  var skin=Color("ae7156") if side==1 else Color("deaa87")
  g.oval(root,Vector3(0,1.12,0),Vector3(.53,.8,.39),cloth)
  g.oval(root,Vector3(0,1.31,0),Vector3(.61,.24,.416),trim)
- g.oval(root,Vector3(0,1.63,0),Vector3(.36,.45,.4),skin)
- g.oval(root,Vector3(0,1.74,.026),Vector3(.39,.29,.41),Color("241e27"))
+ g.drum(root,1.465,.081,.19,skin)
+ var head=g.group(root,Vector3(0,1.66,0))
+ var face=preload("res://interior.gd").new()
+ face.portrait(g,head,1 if side==1 else 0)
  var limbs=[]
  for s in [-1,1]:
-  g.oval(root,Vector3(s*.078,1.64,-.183),Vector3(.047,.031,.024),g.INK)
   var leg=g.group(root,Vector3(.132*s,.84,0))
   g.oval(leg,Vector3(0,-.38,0),Vector3(.223,.87,.23),cloth)
   g.oval(leg,Vector3(0,-.75,-.064),Vector3(.23,.18,.36),g.INK)
@@ -110,6 +111,7 @@ func rider(g,room,i,side):
   g.oval(arm,Vector3(0,-.24,0),Vector3(.17,.65,.19),cloth)
   g.oval(arm,Vector3(0,-.58,0),Vector3(.13,.21,.15),skin)
   limbs.append([leg,arm])
+ face.matte(root)
  riders.append([root,limbs,side])
 
 func animate(g,dt):

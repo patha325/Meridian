@@ -66,7 +66,7 @@ func finish_material(c: Color, glow: bool) -> StandardMaterial3D:
  if materials.has(k): return materials[k]
  var m := StandardMaterial3D.new()
  m.albedo_color = c
- m.roughness = 0.34
+ m.roughness = .49 if c!=GOLD else .31
  m.metallic = 0.45 if c == GOLD else 0.12
  m.emission_enabled = glow
  m.emission = c
@@ -138,10 +138,14 @@ func console(pos,side):
  drum(g,.52,.62,1.04,WHITE,1.42).scale=Vector3(1.65,1,.75)
  drum(g,1.04,.9,.06,GOLD).scale=Vector3(1.65,1,.75)
  drum(g,1.093,.91,.068,INK).scale=Vector3(1.65,1,.75)
- var display=group(g,Vector3(0,1.31,-.1))
- display.rotation.x=-.62
+ var display=group(g,Vector3(0,1.44,-.16))
+ display.rotation.x=-.39
  box(display,Vector3.ZERO,Vector3(2.33,.68,.095),INK)
  interior.panel(self,display,crew.size())
+ for row in range(2):
+  for key in range(14):
+   var x=(key-6.5)*.135
+   box(g,Vector3(x,1.134,.25+.13*row),Vector3(.112,.014,.078),ICE if (key+row)%5==0 else Color("406785"),true)
  chair(pos+Vector3(0,0,1.18))
  interior.officer(self,pos+Vector3(0,0,1.06))
 
@@ -206,7 +210,7 @@ func build_deck():
  env.sky=sky
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
  env.ambient_light_color=Color("dfecff")
- env.ambient_light_energy=.56
+ env.ambient_light_energy=.45
  world.environment=env
  add_child(world)
  var sun=sunlight
@@ -218,7 +222,8 @@ func build_deck():
  for i in [-1,1]:
   var lamp=OmniLight3D.new()
   lamp.position=Vector3(3*i,3.5,.2)
-  lamp.light_energy=3.0
+  lamp.light_energy=1.84
+  lamp.light_color=Color("fce6d2") if i==1 else Color("d3eaff")
   lamp.omni_range=9
   add_child(lamp)
 
@@ -243,9 +248,14 @@ func card():
 func interface_setup():
  add_child(hud)
  hud.add_child(title)
- title.position=Vector2(32,23)
+ title.position=Vector2(32,16)
+ var backing=StyleBoxFlat.new()
+ backing.bg_color=Color("081e30d6")
+ backing.set_corner_radius_all(7)
+ backing.set_content_margin_all(9)
+ title.add_theme_stylebox_override("normal",backing)
  title.add_theme_font_size_override("font_size",19)
- title.add_theme_constant_override("outline_size",6)
+ title.add_theme_constant_override("outline_size",1)
  hud.add_child(prompt)
  prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
  prompt.offset_left=-345
@@ -481,6 +491,12 @@ func _ready():
  if "--capture" in OS.get_cmdline_user_args(): capture()
 
 func _unhandled_input(e):
+ if e is InputEventKey and e.pressed and not e.echo and not watch.active and not dialogue.visible and not chart.visible and not atlas.visible:
+  if e.keycode==KEY_F10:
+   hud.visible=not hud.visible
+   return
+  if e.keycode not in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE]:
+   hud.show()
  if watch.active:
   watch.key(e)
   return
@@ -654,7 +670,7 @@ func _process(dt):
  dispatch.tick(self,dt)
  relief.tick(self,dt)
  if nav.destination>=0:
-  nav.progress(self,dt)
+  if not freeze_transit: nav.progress(self,dt)
   nav.render(self)
   return
  nav.rebase(self)
@@ -887,7 +903,18 @@ func check_navigation():
  press_key(KEY_HOME)
  press_key(KEY_SPACE)
  if nav.destination!=4 or sector.roots[2].visible or nav.distance_au<3.: return false
+ press_key(KEY_F10)
+ if hud.visible: return false
+ nav.progress(self,nav.duration*.5)
+ nav.render(self)
+ if camera.fov<78. or not sunlight.visible: return false
+ for craft in fleet:
+  if craft.drive_lights.size()!=2 or craft.drive_lights[0].scale.z<4.: return false
+ press_key(KEY_F10)
+ if not hud.visible: return false
  _process(10.)
+ if camera.fov!=65. or ship.drive_lights[0].scale.z>.3: return false
+ print("Presentation: transit lens, engine response and HUD restoration passed")
  if stars.local!=4 or not helm or buoy.visible or sector.panel.visible: return false
  press_key(KEY_L)
  press_key(KEY_E)
@@ -1082,8 +1109,10 @@ func check_story():
  print("First Light: three endings, trust and alert passed")
  get_tree().quit()
 
+var freeze_transit=false
+
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","mayday","approach","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1133,11 +1162,19 @@ func capture():
    press_key(KEY_I)
    press_key(KEY_RIGHT)
    press_key(KEY_RIGHT)
-  if shot=="harbour":
+  if shot=="warp":
    press_key(KEY_RIGHT)
    press_key(KEY_RIGHT)
    press_key(KEY_SPACE)
+   nav.progress(self,nav.duration*.5)
+   freeze_transit=true
+   press_key(KEY_F10)
+  if shot=="harbour":
+   freeze_transit=false
+   press_key(KEY_F10)
    nav.progress(self,10.)
+  if shot=="vista":
+   press_key(KEY_F10)
   if shot=="routes":
    press_key(KEY_U)
    nav.progress(self,10.)
