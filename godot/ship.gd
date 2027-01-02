@@ -67,7 +67,12 @@ func construct(root,registry:String,kind:String):
  builder=root
  var s=root.group(model,Vector3(0,.82,2.4))
  s.scale.x=spec.beam
- root.oval(s,Vector3.ZERO,Vector3(9.6,1.05,7.88),PEARL)
+ var saucer=root.oval(s,Vector3.ZERO,Vector3(9.6,1.05,7.88),PEARL)
+ saucer.mesh.radial_segments=96
+ saucer.mesh.rings=40
+ var tiles=ShaderMaterial.new()
+ tiles.shader=preload("res://hull.gdshader")
+ saucer.material_override=tiles
  root.drum(s,0,4.64,.20,INK).scale.z=.82
  for r in [1.4,2.35,3.8,4.22,4.54]:
   band(s,.525*sqrt(1.0-pow(r/4.8,2)),r,.022,BRASS if r>4 else EDGE)
@@ -103,6 +108,10 @@ func construct(root,registry:String,kind:String):
  for sign_x in [-1,1]:
   var a=Vector3(.55*sign_x,-.89,-1.63)
   var b=Vector3(spec.span*sign_x,spec.lift,-3.04)
+  for n in range(11):
+   var z=-3.6+n*.52
+   var x=.82+.4*smoothstep(-3.,.4,z)
+   root.box(model,Vector3(sign_x*x,-.91,z),Vector3(.09,.069,.17),LAMP if n%3 else PLASMA,true)
   var pylon=root.group(model,(a+b)*.5)
   pylon.basis=Basis(Quaternion(Vector3.UP,(b-a).normalized()))
   root.box(pylon,Vector3.ZERO,Vector3(.27,a.distance_to(b),1.08),PEARL)
@@ -110,6 +119,9 @@ func construct(root,registry:String,kind:String):
   var pod=root.group(model,Vector3(sign_x*spec.span,spec.lift,-3.45))
   pod.scale.z=spec.engine
   shell(pod,[[-4.7,0,0,0],[-4.56,.29,-.29,.29],[-3.4,.42,-.42,.42],[1.75,.58,-.58,.58],[3.69,.62,-.62,.62],[4.0,.55,-.55,.55],[4.01,0,0,0]],PEARL)
+  for n in range(9):
+   var z=-3.+n*.56
+   face(pod,Vector3(0,0,z),.44+n*.018,.021,EDGE)
   for z in [2.67,3.67,3.98]:
    face(pod,Vector3(0,0,z),.61 if z<3.8 else .55,.032,BRASS if z>3 else EDGE)
   var cap=root.oval(pod,Vector3(0,0,4.02),Vector3(1.05,1.05,.6),Color("fa3510"),true)

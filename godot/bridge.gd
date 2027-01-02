@@ -6,6 +6,8 @@ const GOLD = Color("d8a364")
 const ICE = Color("6cf3ff")
 const LIGHT = Color("ffdb9c")
 const FLOOR = Color("34404f")
+var interior=preload("res://interior.gd").new()
+var sound=preload("res://sound.gd").new()
 var camera := Camera3D.new()
 var materials := {}
 var crew: Array[Node3D] = []
@@ -128,21 +130,6 @@ func chair(pos:Vector3):
  ring(g,1.24,.088,.012,LIGHT,true).rotation.x=PI/2
  g.get_child(-1).position.z=.54
 
-func officer(pos:Vector3,side:int):
- var g=group(self,pos)
- crew.append(g)
- oval(g,Vector3(0,1.04,0),Vector3(.64,.83,.43),WHITE)
- oval(g,Vector3(0,1.3,0),Vector3(.71,.22,.43),Color("146a75") if side>0 else GOLD)
- drum(g,1.43,.107,.18,Color("995e43"))
- oval(g,Vector3(0,1.63,-.04),Vector3(.33,.44,.37),Color("b87755"))
- oval(g,Vector3(0,1.72,.0),Vector3(.35,.34,.38),Color("271e1e"))
- if side==1: oval(g,Vector3(0,1.71,.16),Vector3(.21,.19,.21),INK)
- for i in [-1,1]:
-  oval(g,Vector3(.314*i,1.12,-.14),Vector3(.19,.62,.22),WHITE).rotation.x=.72
-  oval(g,Vector3(.314*i,.97,-.53),Vector3(.15,.19,.65),WHITE)
-  oval(g,Vector3(.314*i,1,-.82),Vector3(.13,.14,.21),Color("b87755"))
-  oval(g,Vector3(i*.07,1.66,-.21),Vector3(.035,.02,.015),INK)
-
 func console(pos,side):
  var g=group(self,pos)
  g.rotation.y=side*-.20
@@ -152,13 +139,9 @@ func console(pos,side):
  var display=group(g,Vector3(0,1.31,-.1))
  display.rotation.x=-.62
  box(display,Vector3.ZERO,Vector3(2.33,.68,.095),INK)
- for i in range(-1,2):
-  var scope=group(display,Vector3(.7*i,0,.06))
-  scope.rotation.x=PI*.5
-  for j in range(3): ring(scope,0,.085+j*.065,.005,ICE,true)
-  for j in range(5): box(scope,Vector3(.26,0,.055*j),Vector3(.055,.014,.017),GOLD if j==1 else ICE,true)
+ interior.panel(self,display,crew.size())
  chair(pos+Vector3(0,0,1.18))
- officer(pos+Vector3(0,0,1.06),side)
+ interior.officer(self,pos+Vector3(0,0,1.06))
 
 func window_frame(side):
  var path=Curve3D.new()
@@ -192,6 +175,7 @@ func build_deck():
   var a=TAU*i/48
   var g=group(self,Vector3.ZERO)
   g.rotation.y=a
+  if i in [23,24,25]: continue
   var front=cos(a)>.53
   box(g,Vector3(0,.38,-8.15),Vector3(1.15,.76,.44),WHITE)
   box(g,Vector3(0,4.1,-8.15),Vector3(1.15,.88,.44),WHITE)
@@ -445,6 +429,8 @@ func _ready():
  for child in get_children():
   if child!=deck and child is Node3D and not child is DirectionalLight3D:
    child.reparent(deck)
+ interior.install(self)
+ add_child(sound)
  add_child(space)
  space.hide()
  for row in [["Meridian","Cruiser",Vector3.ZERO],["Kestrel","Escort",Vector3(-15,3,7)],["Tern","Survey",Vector3(9,-3,-15)]]:
@@ -506,6 +492,9 @@ func _unhandled_input(e):
   if dialogue.visible:
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
+   return
+  if e.keycode in [KEY_F6,KEY_F7]:
+   sound.switch(self,e.keycode==KEY_F7)
    return
   if not outside:
    if e.keycode==KEY_K:
@@ -634,6 +623,8 @@ func _process(dt):
  if chart.visible or atlas.visible: return
  stars.seconds+=dt
  elapsed+=dt
+ sound.update(self,dt)
+ interior.tick(self,dt)
  sector.advance(dt)
  dispatch.tick(self,dt)
  if nav.destination>=0:
@@ -643,8 +634,6 @@ func _process(dt):
  nav.rebase(self)
  nav.render(self)
  sector.display(self)
- for i in range(crew.size()):
-  crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
  if dialogue.visible: return
  if watch.active:
   watch.tick(dt)
@@ -672,11 +661,16 @@ func _process(dt):
   var dir=Vector3(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),0,int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
   var p=camera.position+dir.normalized().rotated(Vector3.UP,yaw)*min(dt,.05)*3.3
   p.x=clamp(p.x,-6.4,6.4)
-  p.z=clamp(p.z,-4.35,6.2)
+  p.z=clamp(p.z,-4.35,10.15)
   var free=p.length_squared()<54 and Vector2(p.x,p.z-1.7).length()>.78
   for seat in crew:
    if abs(p.x-seat.position.x)<1.38 and abs(p.z-seat.position.z+.5)<1.27: free=false
-  if free: camera.position=p
+  if p.z>7.0: free=absf(p.x)<1.02 and (absf(p.z-8.3)>.36 or interior.open>.91)
+  if free:
+   camera.position=p
+   if p.z>10.04:
+    watch.entered=true
+    return
  elif Input.is_key_pressed(KEY_S):
   seated=false
   camera.position=Vector3(0,1.85,3.8)
@@ -1003,8 +997,21 @@ func check_watch():
  print("Watch: conference, checkpoint and bridge orders passed")
  return true
 
+func check_interior():
+ if interior.heads.size()!=4 or interior.monitors.size()!=4: return false
+ if sound.samples.ship.data.size()!=88200: return false
+ var previous=camera.transform
+ camera.position=Vector3(0,1.8,6.8)
+ interior.tick(self,.5)
+ if interior.open<.99: return false
+ camera.transform=previous
+ interior.tick(self,.5)
+ if interior.open>.01: return false
+ print("Interior: staffed consoles, door and audio buffer passed")
+ return true
+
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch():
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch() or not check_interior():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -1043,7 +1050,16 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","office","staff","command","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+  if shot=="officer":
+   camera.position=Vector3(1.48,1.76,-2.36)
+   yaw=-2.09
+   pitch=-.17
+  if shot=="passage":
+   pitch=0.
+   camera.position=Vector3(0,1.82,5.94)
+   yaw=PI
+   interior.open=1.
   if shot=="office": press_key(KEY_K)
   if shot=="staff": press_key(KEY_E)
   if shot=="command":

@@ -27,14 +27,16 @@ func setup(g):
  order.position=Vector2(475,646)
  order.custom_minimum_size=Vector2(490,48)
  order.text_submitted.connect(execute)
- g.add_child(room)
- room.hide()
+ g.deck.add_child(room)
+ room.position.z=g.interior.OFFICE
+ room.rotation.y=PI
  # Observation office, desk and a brass orrery.
  var walnut=Color("805037")
  var dark=Color("182d41")
  g.box(room,Vector3(0,-.12,0),Vector3(10,.24,10),dark)
  g.box(room,Vector3(0,4.2,0),Vector3(10,.28,10),g.WHITE)
- g.box(room,Vector3(0,2,4.8),Vector3(10,4.2,.3),walnut)
+ for side in [-1,1]:
+  g.box(room,Vector3(side*3.13,2,4.8),Vector3(3.76,4.2,.3),walnut)
  for side in [-1,1]:
   g.box(room,Vector3(4.8*side,2,0),Vector3(.34,4.2,10),dark)
   g.box(room,Vector3(4.35*side,2,-4.7),Vector3(1.,4.2,.3),walnut)
@@ -68,10 +70,9 @@ func setup(g):
 
 func toggle_room():
  entered=not entered
- room.visible=entered
- game.deck.visible=not entered
+ game.sound.cue("door")
  game.seated=false
- game.camera.position=Vector3(0,1.78,3.2 if entered else 3.8)
+ game.camera.position=Vector3(0,1.78,game.interior.OFFICE-3.2 if entered else 3.8)
  game.pitch=-.12 if entered else 0.
  game.yaw=0.
  game.camera.rotation=Vector3(game.pitch,0,0)
@@ -81,8 +82,12 @@ func room_step(dt):
  var step=Vector3(game.key_axis(KEY_D,KEY_A),0,game.key_axis(KEY_S,KEY_W)).normalized().rotated(Vector3.UP,game.yaw)
  var p=game.camera.position+step*minf(dt,.05)*3.
  p.x=clampf(p.x,-3.7,3.7)
- p.z=clampf(p.z,-3.9,4.)
- if absf(p.x)>2.18 or p.z>.38 or p.z< -1.92: game.camera.position=p
+ p.z=clampf(p.z,9.7,game.interior.OFFICE+3.9)
+ var local_z=game.interior.OFFICE-p.z
+ if p.z<10.5 and absf(p.x)>1.02: return
+ if absf(p.x)>2.18 or local_z>.38 or local_z< -1.92:
+  game.camera.position=p
+  if p.z<9.96: entered=false
  game.camera.rotation=Vector3(game.pitch,game.yaw,0)
  game.title.text="  MERIDIAN    /    CAPTAIN’S READY ROOM"
  game.prompt.text="E   STAFF CONFERENCE      •      O   CREW      •      K   BRIDGE"
@@ -194,6 +199,7 @@ func execute(text):
    reply="Vale   /   Order unclear. Choose a listed command."
    return
  reply="Vale   /   "+cmd.capitalize()+" acknowledged."
+ game.sound.acknowledge(cmd.capitalize()+", Captain.")
 
 func key(e):
  if not e is InputEventKey or not e.pressed or e.echo: return

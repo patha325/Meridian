@@ -1,10 +1,16 @@
 # Meridian · First Light
 
-**0.9.5 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.6 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Life aboard Meridian
+
+Walk aft from the starting position (hold **S** with the initial view) through the automatic doors into the ready room. Turn with the mouse. Walk back along the same passage or use **K** to switch rooms. Officers blink, operate their consoles and turn toward the captain in conversation. The bridge lighting changes with alert status.
+
+**F6** toggles audio. **F7** enables or disables Vale’s spoken confirmations using an installed English system voice where supported. Use these keys on the bridge before a drill. Voice starts off, and the written responses work without a voice. Ship ambience, hatch movement, alert, transit and command tones are generated locally. No microphone or external sound download is required.
 
 ## Senior staff and ready room
 
@@ -63,7 +69,7 @@ Import [project.godot](godot/project.godot) in Godot 4.5 or later and press F5. 
 
 Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q quits from the bridge.
 
-Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. Scripted actions update trust. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions and audio remain in the browser demo.
+Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. Scripted actions update trust. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions and the musical score remain in the browser demo.
 
 ## Life in the Iris sector
 
