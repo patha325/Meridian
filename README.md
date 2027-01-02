@@ -1,16 +1,33 @@
 # Meridian · First Light
 
-**0.9.3 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.4 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
 
+## The False Heading
+
+Press **B** on the bridge or in free flight to open the optional dispatch. The timer starts only after acceptance. Menus, charts and training pause the countdown. Transit counts against it. At expiry a tug evacuates the crew, closing the investigation.
+
+1. Accept and press **Enter** for each plotted jump to Cygnus Relay. Reopen **G** between legs if needed.
+2. At Beacon Nine take Tern’s helm with **3**, face Linnet with **F** and hold **W**. Press **E** within sensor range to rescue twelve people.
+3. Press **B** for Sen’s follow-up. Return to Nacre and use **I** to select Skerry. **Space** flies there. Press **E** at the helm to scan.
+4. Choose whether to warn the Pilots’ Guild or submit the data to the Research Institute. The first increases interstellar courier speed by 50%. The second increases the squadron’s exploration sensor ranges by 25%. Press **B** again to see the outcome and standing.
+
+Hearth and Northwind run a circuit between the three civilian ports. They unload every 36 simulation seconds per vessel before upgrades. Their arrival adds a lot to local stores up to the six-lot limit.
+
+## Campaign checkpoints
+
+**F5** writes one local checkpoint. **F9** opens a load confirmation. Close panels first and leave transit or combat training. Loading replaces unsaved progress. The game starts fresh on launch until you load. The previous checkpoint is retained as a fallback in case the latest save cannot be read.
+
+The save at `user://meridian-094.save` includes the remaining rescue time, story choices, standing, discoveries, ships, trade and civilian traffic. Bridge saves return you near the chair. Chat transcripts, camera angles and temporary training state are excluded. There is no autosave or offline countdown.
+
 ## Stellar navigation
 
 Press **G** outside training to open the rotating 3D map. **Left / Right** select stars, **WASD** rotates, **Up / Down** zooms, and **Home** plots a return to Nacre. The planner minimises total distance over legs of at most 8.5 light-years. **Enter** jumps the entire squadron one leg. Reopen **G** and press **Enter** for each remaining leg. Gold marks the current system and teal marks the course. Sol is a reference point.
 
-For a rescue from a fresh start, press **G → Right → Right** to select Wolf 359. Fly both legs, then press **3** to take Tern’s helm. **F** faces the pod. Hold **W** to accelerate, brake with **Space**, then press **E** within sensor range. **J** records the rescue. **I** gives access to the other four orbits. At each one, **E** names the planet and estimates equilibrium temperature assuming uniform heat redistribution, Earth-like reflectivity (0.30) and no greenhouse warming. **U** returns to the contact orbit in these five systems. Exploration records last for the session.
+For a rescue from a fresh start, press **G → Right → Right** to select Wolf 359. Fly both legs, then press **3** to take Tern’s helm. **F** faces the pod. Hold **W** to accelerate, brake with **Space**, then press **E** within sensor range. **J** records the rescue. **I** gives access to the other four orbits. At each one, **E** names the planet and estimates equilibrium temperature assuming uniform heat redistribution, Earth-like reflectivity (0.30) and no greenhouse warming. **U** returns to the contact orbit in these five systems. Save to keep exploration records across sessions.
 
 The chart uses rounded positions and spectral types for four stars from [OpenStax Astronomy 2e, Appendix I](https://openstax.org/books/astronomy-2e/pages/i-the-nearest-stars-brown-dwarfs-and-white-dwarfs). Right ascension, declination and distance were converted to Cartesian coordinates, with Sol at (-4, 0, 0) in the fictional Nacre frame. Stellar physics parameters are estimates. This offline sample omits proper motion. Wayfarer is fictional. Seeded generation supplies five fictional worlds per new star, independent of observed exoplanet catalogues. Only the original three systems have civilian ports.
 
@@ -38,7 +55,7 @@ Import [project.godot](godot/project.godot) in Godot 4.5 or later and press F5. 
 
 Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q quits from the bridge.
 
-Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. The story is scripted and trust lasts for the encounter. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions, audio and campaign saves remain in the browser demo.
+Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. Scripted actions update trust. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions and audio remain in the browser demo.
 
 ## Life in the Iris sector
 
@@ -52,7 +69,7 @@ Press **M** from the bridge or exterior to move the squadron between systems. In
 
 From Nacre, press **P** at the helm to approach Pelagos Lab automatically. **L** loads one lot within 26 m. Use **M** to warp to Port Iris, then **P** and **L** to deliver. Press **L** again to take the next shipment. Repeat through Cygnus and back to Nacre. Each first delivery lights a station beacon. Local haulers refill outbound stores up to six lots. **J** records progress. Steering, thrust or braking cancels the approach.
 
-Travel is instantaneous. Cargo, upgrades and traffic are local to the current session. Replaying First Light resets them. This optional circuit does not change Sen’s trust. Return to Nacre to complete the story.
+Travel is instantaneous. Cargo, upgrades and traffic are included in manual saves. Replaying First Light starts a fresh session. This optional circuit does not change Sen’s trust. Return to Nacre to complete the story.
 
 ## Fly the squadron
 
@@ -91,7 +108,7 @@ Training uses temporary positions, damage and alert settings. Ending the drill r
 
 ## Following the signal
 
-First Light picks up the rhythm detected in the Nacre vents during Far Tide. Press J for verified events, hypotheses and the current outcome. The mission stands alone without an imported browser save. The recording unlocks the silence response. Only explicit dialogue choices can change trust or conclude the encounter.
+First Light picks up the rhythm detected in the Nacre vents during Far Tide. Press J for verified events, hypotheses and the current outcome. The mission stands alone without an imported browser save. The recording unlocks the silence response. First Light endings remain locked to scripted choices. The rescue assignment can also change trust.
 
 From Sen’s briefing choose **Advanced · Open conversation** for optional free-form dialogue using [Ollama or Ollaborate](dialogue/README.md). Nothing is sent until you press Send. All three paths remain playable offline.
 
@@ -111,4 +128,4 @@ The source from commit d5cdab9 is preserved under [tech demo](tech%20demo/), inc
 
 ## Checks
 
-From the godot directory run `godot --headless --import` followed by `godot --headless -- --test`. To render bridge, conversation and exterior frames from a graphics session, run `godot -- --capture`. The four PNG files appear one directory above the project. CI also rebuilds and tests the archived game independently.
+From the godot directory run `godot --headless --import` followed by `godot --headless -- --test`. To render bridge, conversation and exterior frames from a graphics session, run `godot -- --capture`. The PNG files appear one directory above the project. CI also rebuilds and tests the archived game independently.

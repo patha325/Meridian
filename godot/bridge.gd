@@ -33,6 +33,8 @@ const Hull=preload("res://ship.gd")
 var fleet=[]
 var ship
 var helm=false
+var dispatch=preload("res://dispatch.gd").new()
+var checkpoint=preload("res://checkpoint.gd").new()
 var nav=preload("res://navigation.gd").new()
 var atlas=preload("res://atlas.gd").new()
 var stars=preload("res://stars.gd").new()
@@ -318,7 +320,7 @@ func page(heading,body,items,sen=false):
  for child in options.get_children():
   options.remove_child(child)
   child.queue_free()
- ui_label(options,"M E R I D I A N     /     01    +    FIRST LIGHT",15,LIGHT)
+ ui_label(options,"M E R I D I A N     /     DISPATCH" if heading=="THE FALSE HEADING" else "M E R I D I A N     /     01    +    FIRST LIGHT",15,LIGHT)
  ui_label(options,heading,34,WHITE)
  ui_label(options,body,22,Color("d9eaf4"))
  choice_list=items
@@ -377,7 +379,13 @@ func choose(i):
   atlas.target=-1
   sector.jump(self,action)
   return
+ if action.begins_with("dispatch_"):
+  dispatch.act(self,action)
+  return
  match action:
+  "load_save":
+   close_page()
+   if not checkpoint.resume(self): dispatch.tell("No readable campaign save")
   "plot":
    close_page()
    atlas.target=2
@@ -450,6 +458,7 @@ func _ready():
  camera.position=Vector3(0,1.85,3.8)
  interface_setup()
  sector.setup(self,sector.sky)
+ dispatch.setup(self)
  hud.add_child(chart)
  chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  chart.hide()
@@ -487,6 +496,18 @@ func _unhandled_input(e):
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
    return
+  if not tactics.active:
+   match e.keycode:
+    KEY_B:
+     dispatch.bulletin(self)
+     return
+    KEY_F5:
+     dispatch.tell("Campaign saved" if checkpoint.write(self) else "Save failed")
+     return
+    KEY_F9:
+     page("LOAD CAMPAIGN","Loading replaces unsaved progress. The previous backup is used if the latest save cannot be read.",[["Load last checkpoint","load_save"],["Cancel","dismiss"]])
+     return
+   if outside and helm and e.keycode in [KEY_E,KEY_F] and dispatch.interact(self,e.keycode): return
   if e.keycode==KEY_I and not tactics.active:
    chart.open(stars,sector.current)
    return
@@ -592,6 +613,7 @@ func _process(dt):
  stars.seconds+=dt
  elapsed+=dt
  sector.advance(dt)
+ dispatch.tick(self,dt)
  if nav.destination>=0:
   nav.progress(self,dt)
   nav.render(self)
@@ -862,8 +884,64 @@ func check_atlas():
  print("Atlas: all routes, range gate, rescue, discovery and return passed")
  return true
 
+func check_campaign():
+ var path="user://drill-check-%s.tmp"%Time.get_ticks_usec()
+ var initial=path+".initial"
+ if not checkpoint.write(self,initial): return false
+ press_key(KEY_B)
+ choose(0)
+ press_key(KEY_ENTER)
+ if sector.current!=1 or dispatch.phase!="active": return false
+ _process(10.)
+ press_key(KEY_B)
+ _process(6.)
+ if dispatch.remaining!=140.: return false
+ press_key(KEY_ESCAPE)
+ press_key(KEY_E)
+ if dispatch.phase!="active": return false
+ sector.cargo=1
+ ship.position=Vector3(0,7,90)
+ if not checkpoint.write(self,path): return false
+ _process(151.)
+ if dispatch.phase!="late" or trust!=48: return false
+ if not checkpoint.resume(self,path) or dispatch.remaining!=140. or sector.cargo!=1 or trust!=50: return false
+ press_key(KEY_E)
+ if dispatch.phase!="rescued" or trust!=54: return false
+ press_key(KEY_B)
+ choose(0)
+ press_key(KEY_ENTER)
+ press_key(KEY_I)
+ for i in range(3): press_key(KEY_RIGHT)
+ press_key(KEY_SPACE)
+ _process(12.)
+ press_key(KEY_E)
+ if dispatch.phase!="review" or not dialogue.visible: return false
+ choose(1)
+ if dispatch.phase!="lab" or fleet[2].spec.range!=60: return false
+ close_page()
+ if not checkpoint.write(self,path) or not checkpoint.resume(self,path) or fleet[2].spec.range!=60: return false
+ var damaged=FileAccess.open(path,FileAccess.WRITE)
+ damaged.store_string("bad")
+ damaged.close()
+ if not checkpoint.resume(self,path) or fleet[2].spec.range!=48: return false
+ press_key(KEY_E)
+ sector.jump(self,2)
+ nav.reset(self,3)
+ press_key(KEY_E)
+ choose(0)
+ if dispatch.phase!="public" or dispatch.guild!=3: return false
+ var before=dispatch.clock
+ close_page()
+ dispatch.tick(self,2.)
+ if dispatch.clock-before!=3.: return false
+ if not checkpoint.resume(self,initial): return false
+ var dir=DirAccess.open("user://")
+ for f in [path,path+".bak",initial]: dir.remove(f)
+ print("Campaign: checkpoint, deadline, rescue and both rewards passed")
+ return true
+
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas():
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -902,7 +980,8 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+  if shot=="dispatch": dispatch.bulletin(self)
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -970,6 +1049,7 @@ func mission_facts():
  var fact="First Light. A rhythm heard in the vents on Nacre has followed us into orbit. Its origin is unknown. Our escort awaits orders. An unknown signal changes when our survey beacon stops."
  fact+=" Current system is "+stars.STARS[sector.current].name+". "+sector.manifest()+"."
  fact+=stars.facts(sector.current)
+ fact+=" "+dispatch.summary()+" Guild standing %d. Institute standing %d."%[dispatch.guild,dispatch.institute]
  if sector.current>=3 and atlas.scans.has(sector.current*5+stars.local): fact+=" "+atlas.scan_report(self)
  if atlas.records.has(sector.current): fact+=" "+atlas.records[sector.current]
  if sample: fact+=" "+sample+" recorded a six-second silence at the buoy."
