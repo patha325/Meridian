@@ -129,7 +129,7 @@ func talk(i):
  if i==3: items.append(["Plot return to Nacre","plot"])
  items.append(["Open local conversation","crew_chat"])
  items.append(["Other officers","staff"])
- game.page(NAMES[i].to_upper(),report(i),items,i==0)
+ game.page(NAMES[i].to_upper(),report(i),items,i)
  game.options.get_child(-1).text=ROLES[i].to_upper()+"     /     TRUST   "+str(game.trust if i==0 else standing[i-1])
 
 func facts():

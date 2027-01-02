@@ -1,10 +1,16 @@
 # Meridian · First Light
 
-**0.9.9 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.10 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Faces of the watch
+
+Press **O** on the bridge, then **1–4** to meet Sen, Vale, Idris and Park. Their illustrated portraits appear in scripted reports and local conversations. The portraits are static dialogue art. The walkable decks retain their animated 3D crew.
+
+To see shield effects, press **V**, then **H**, then **T** from the bridge. Incoming fire sends a blue wave across the impacted side. A penetrating hit turns it amber and throws sparks. Disabling a drone produces a brief expanding flash. **F10** hides the instruments. **T** ends training.
 
 ## Orbital views
 

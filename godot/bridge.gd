@@ -171,7 +171,10 @@ func window_frame(side):
  rib.smooth_faces=true
 
 func build_deck():
- drum(self,-.11,9.4,.22,FLOOR)
+ var deck_mesh=drum(self,-.11,9.4,.22,FLOOR)
+ var deck_material=ShaderMaterial.new()
+ deck_material.shader=preload("res://deck.gdshader")
+ deck_mesh.material_override=deck_material
  drum(self,4.62,9.6,.24,WHITE)
  for r in [2.4,2.52,5.6,7.3]: ring(self,.011,r,.015,GOLD if r<6 else LIGHT,true)
  for r in [2.8,3.55,3.8,6.8]:
@@ -273,7 +276,12 @@ func interface_setup():
  portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  portrait.stretch_mode=TextureRect.STRETCH_SCALE
- portrait.texture=preload("res://art/sen.png")
+ portrait.anchor_right=.46
+ portrait.texture=preload("res://art/staff.webp")
+ portrait.material=ShaderMaterial.new()
+ portrait.material.shader=preload("res://portrait.gdshader")
+ portrait.resized.connect(func():
+  portrait.material.set_shader_parameter("aspect",portrait.size.x/maxf(1.,portrait.size.y)))
  portrait.hide()
  hud.add_child(dialogue)
  dialogue.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
@@ -308,16 +316,24 @@ func routes():
  items.append(["Stay in "+stars.STARS[sector.current].name,"dismiss"])
  page("IRIS SECTOR",body,items)
 
-func page(heading,body,items,sen=false):
+func page(heading,body,items,officer=-1):
  in_chat=false
  chat.cancel()
- portrait.visible=sen
+ if heading=="IDRIS   /   ENGINEERING": officer=2
+ if heading=="PARK   /   SECOND WATCH": officer=3
+ portrait.visible=officer>=0
+ if portrait.visible:
+  watch.speaker=officer
+  portrait.material.set_shader_parameter("cell",Vector2(officer%2,officer>>1))
+  portrait.material.set_shader_parameter("aspect",portrait.size.x/maxf(1.,portrait.size.y))
  dialogue.show()
  Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
  for child in options.get_children():
   options.remove_child(child)
   child.queue_free()
  ui_label(options,"M E R I D I A N     /     DISPATCH" if heading=="THE FALSE HEADING" else "M E R I D I A N     /     01    +    FIRST LIGHT",15,LIGHT)
+ if portrait.visible:
+  options.get_child(0).text="M E R I D I A N     /     "+watch.ROLES[officer].to_upper()
  ui_label(options,heading,34,WHITE)
  ui_label(options,body,22,Color("d9eaf4"))
  choice_list=items
@@ -327,6 +343,16 @@ func page(heading,body,items,sen=false):
   b.alignment=HORIZONTAL_ALIGNMENT_LEFT
   b.custom_minimum_size.y=54
   b.add_theme_font_size_override("font_size",18)
+  if portrait.visible:
+   for style in ["normal","hover","pressed","focus"]:
+    var skin=StyleBoxFlat.new()
+    skin.bg_color=Color("1a354c") if style=="normal" else Color("285477")
+    skin.border_color=ICE if style!="normal" else Color("6385a2")
+    skin.set_border_width_all(1)
+    skin.border_width_left=4
+    skin.set_corner_radius_all(8)
+    skin.content_margin_left=18
+    b.add_theme_stylebox_override(style,skin)
   b.pressed.connect(choose.bind(i))
   options.add_child(b)
  if heading in ["SHIP LIFT","IDRIS   /   ENGINEERING","SICKBAY   /   NIGHT ROUNDS","PARK   /   SECOND WATCH","SECOND WATCH"]:
@@ -349,7 +375,7 @@ func briefing():
  if ending!="":
   command()
   return
- page("ALINA SEN",("The signal changed when we stopped transmitting." if not sample else sample+" caught the same six-second gap at the buoy. Listen to what our beacon does to it."),[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"],["Advanced · Open conversation","chat"]],true)
+ page("ALINA SEN",("The signal changed when we stopped transmitting." if not sample else sample+" caught the same six-second gap at the buoy. Listen to what our beacon does to it."),[["Play it back.","listen"],["What do you think it means?","ask"],["Alert the bridge.","alert"],["Advanced · Open conversation","chat"]],0)
 
 func command():
  seated=true
@@ -417,11 +443,11 @@ func choose(i):
    if not opinion: trust+=6
    opinion=true
    stage=1
-   page("ALINA SEN","They may be waiting for us to leave a gap. I think the silence is part of their language. Let me isolate the last three exchanges.",[["Analyse the recording","listen"],["Return to command","chair"]],true)
+   page("ALINA SEN","They may be waiting for us to leave a gap. I think the silence is part of their language. Let me isolate the last three exchanges.",[["Analyse the recording","listen"],["Return to command","chair"]],0)
   "listen":
    stage=1
    evidence=true
-   page("ALINA SEN","Three pulses, then six seconds of silence. When our beacon filled the gap, they started again. We can answer by switching the beacon off for exactly six seconds.",[["Return to command","chair"],["Back to the deck","stand"]],true)
+   page("ALINA SEN","Three pulses, then six seconds of silence. When our beacon filled the gap, they started again. We can answer by switching the beacon off for exactly six seconds.",[["Return to command","chair"],["Back to the deck","stand"]],0)
   "alert":
    stage=1
    if not red: trust-=3
@@ -804,6 +830,9 @@ func check_drill():
   axis[i]=1.
   if tactics.face(ship,axis)!=2*i or tactics.face(ship,-axis)!=2*i+1: return false
  tactics.hit(ship,Vector3.BACK,80.)
+ if tactics.effects.shells.size()!=3 or not tactics.effects.shells[ship].node.visible or tactics.effects.bursts.is_empty(): return false
+ tactics.effects.advance(1.)
+ if tactics.effects.shells[ship].node.visible or not tactics.effects.bursts.is_empty(): return false
  if u.faces[4]!=0 or u.faces[5]!=65 or u.systems[0]!=70 or u.hp!=105: return false
  press_key(KEY_X)
  if u.systems[0]!=100 or tactics.repair<=0: return false
@@ -1058,6 +1087,13 @@ func check_watch():
  return true
 
 func check_interior():
+ for i in range(4):
+  watch.talk(i)
+  if not portrait.visible or portrait.material.get_shader_parameter("cell")!=Vector2(i%2,i>>1): return false
+  close_page()
+  if portrait.visible: return false
+ if not tactics.effects.shells.is_empty(): return false
+ print("Art: portrait routing, shields and burst cleanup passed")
  if interior.heads.size()!=4 or interior.monitors.size()!=10: return false
  if sound.samples.ship.data.size()!=88200: return false
  var previous=camera.transform
@@ -1112,7 +1148,7 @@ func check_story():
 var freeze_transit=false
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","exterior","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","vale","idris","park","exterior","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1135,6 +1171,7 @@ func capture():
   if shot=="dispatch":
    watch.execute("end drill")
    dispatch.bulletin(self)
+  if shot in ["vale","idris","park"]: watch.talk(["sen","vale","idris","park"].find(shot))
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -1189,7 +1226,16 @@ func capture():
    press_key(KEY_R)
    press_key(KEY_G)
    tactics.fire(self,ship)
+  if shot=="impact":
+   press_key(KEY_F10)
+   tactics.hit(ship,ship.position+Vector3(7,4,-5),12.)
+   tactics.units[ship].cool=0.
+   tactics.drones[tactics.target].hp=1.
+   tactics.fire(self,ship)
+   tactics.effects.advance(.22)
+   tactics.effects.hold=true
   if shot=="channel":
+   hud.show()
    tactics.finish(self)
    set_exterior(false)
    advanced()
@@ -1201,7 +1247,7 @@ func capture():
    await RenderingServer.frame_post_draw
   if shot=="science" or shot=="channel":
    print("Conversation panel ",dialogue.get_global_rect()," portrait ",portrait.get_global_rect())
-   if not dialogue.is_visible_in_tree() or portrait.size.x<1000 or dialogue.size.y<640 or dialogue.position.x>get_viewport().get_visible_rect().size.x*.55:
+   if not dialogue.is_visible_in_tree() or not portrait.visible or portrait.size.x<500 or dialogue.size.y<640 or dialogue.position.x>get_viewport().get_visible_rect().size.x*.55:
     push_error("Dialogue is outside the visible viewport")
     get_tree().quit(1)
     return
@@ -1233,7 +1279,7 @@ func advanced(index=0):
  watch.speaker=index
  chat.set_officer(index)
  var surname=watch.NAMES[index].get_slice(" ",1)
- page(surname.to_upper()+"    /    OPEN CHANNEL","",[],index==0)
+ page(surname.to_upper()+"    /    OPEN CHANNEL","",[],index)
  if index>0: options.get_child(-1).text=watch.ROLES[index].to_upper()+"     /     TRUST   "+str(watch.standing[index-1])
  in_chat=true
  # Keep the story step visible independently of model-generated text.

@@ -56,6 +56,17 @@ void sky(){
  float lane=exp(-abs(dot(d,normalize(vec3(.39,.84,.21))))*7.);
  float dust_field=noise2(d.xy*14.+d.z*5.);
  c+=vec3(.066,.081,.134)*lane*(.24+dust_field);
+ // Nearby filaments break up the brighter core of the galactic lane.
+ if(lane>.035 && transit<.55){
+  vec2 field=vec2(dot(d,vec3(.91,-.36,-.21)),dot(d,vec3(.32,.89,.24)));
+  float tendril=clouds(field*4.8+dust_field*.58);
+  float veil=noise2(field*22.+tendril*4.);
+  float grain=noise2(field*83.+veil);
+  float depth=smoothstep(.035,.87,lane)*smoothstep(.28,.79,tendril+.12*grain);
+  vec3 emission=mix(vec3(.068,.227,.36),vec3(.46,.19,.25),smoothstep(.37,.84,veil));
+  c+=emission*depth*(.29+1.6*abs(veil-.52));
+  c*=1.-.65*depth*smoothstep(.46,.79,grain*.25+veil*.74);
+ }
  vec3 fine=floor(d*870.);
  float dot_star=hash(fine.xy+fine.z*vec2(23.,17.));
  c+=step(.994,dot_star)*mix(vec3(.14,.27,.54),vec3(.48,.36,.19),s);

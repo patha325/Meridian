@@ -18,6 +18,7 @@ var drones=[]
 var target=0
 var timer=0.
 var saved={}
+var effects=preload('res://effects.gd').new()
 var arena:Node3D
 var original
 var previous_order=0
@@ -40,6 +41,7 @@ func begin(game):
  game.buoy.hide()
  for i in range(game.fleet.size()):
   var v=game.fleet[i]
+  effects.equip(game,arena,v)
   saved[v]=[v.transform,v.speed]
   v.transform=Transform3D(Basis.IDENTITY,[Vector3.ZERO,Vector3(17,2,-14),Vector3(-17,-2,-14)][i])
   v.speed=0.
@@ -70,6 +72,7 @@ func finish(game):
   v.damage.hide()
  order=previous_order
  game.buoy.show()
+ effects.clear()
  arena.free()
  drones.clear()
  units.clear()
@@ -107,6 +110,7 @@ func hit(v,source,damage):
  u.hp=maxf(0.,u.hp-leak)
  var system=[2,2,2,1,0,1][index]
  u.systems[system]=maxf(0.,u.systems[system]-leak*2.)
+ effects.impact(v,source,leak)
  if leak>0.: v.damage.show()
  if u.hp<=0.: v.hide()
 
@@ -135,6 +139,7 @@ func fire(game,v):
  enemy.hp=maxf(0.,enemy.hp-power)
  beam(game,v.position+v.basis.z*3.,enemy.node.position,Color("65edff"))
  if enemy.hp<=0:
+  effects.burst(game,arena,enemy.node.position,1.)
   enemy.node.hide()
   next_target()
   if drones[target].hp<=0: result="Exercise complete   /   Both drones disabled"
@@ -160,6 +165,7 @@ func controls(game,key):
     game.ship.basis=Basis.looking_at(aim,Vector3.RIGHT if absf(aim.y)>.99 else Vector3.UP,true)
 
 func tick(game,dt,trigger):
+ effects.advance(dt)
  if result: return
  timer+=dt
  repair=maxf(0.,repair-dt)
