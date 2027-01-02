@@ -144,8 +144,16 @@ func construct(root,registry:String,kind:String):
    root.box(model,Vector3(sign_x*x,-.91,z),Vector3(.09,.069,.17),LAMP if n%3 else PLASMA,true)
   var pylon=root.group(model,(a+b)*.5)
   pylon.basis=Basis(Quaternion(Vector3.UP,(b-a).normalized()))
-  root.box(pylon,Vector3.ZERO,Vector3(.27,a.distance_to(b),1.08),PEARL)
-  root.box(pylon,Vector3(0,0,.55),Vector3(.19,a.distance_to(b),.035),BRASS)
+  # Cross sections narrow through the span, then flare into a nacelle saddle.
+  var span=a.distance_to(b)
+  var spar=root.group(pylon,Vector3.ZERO)
+  spar.rotation.x=-PI/2
+  shell(spar,[[-.52*span,.28,-.77,1.04],[-.38*span,.245,-.61,.87],[-.14*span,.159,-.53,.61],[.22*span,.13,-.46,.44],[.39*span,.18,-.56,.53],[.5*span,.25,-.72,.79]],PEARL)
+  for side in [-1,1]:
+   root.box(pylon,Vector3(.151*side,-.06*span,.04),Vector3(.032,.59*span,.17),INK)
+   for k in range(5):
+    root.box(pylon,Vector3(.172*side,(k*.076-.15)*span,.04),Vector3(.017,.048*span,.065),PLASMA,true)
+  root.oval(model,b,Vector3(.93,.88,2.14),EDGE)
   var pod=root.group(model,Vector3(sign_x*spec.span,spec.lift,-3.45))
   pod.scale.z=spec.engine
   shell(pod,[[-4.7,0,0,0],[-4.56,.29,-.29,.29],[-3.4,.42,-.42,.42],[1.75,.58,-.58,.58],[3.69,.62,-.62,.62],[4.0,.55,-.55,.55],[4.01,0,0,0]],PEARL)

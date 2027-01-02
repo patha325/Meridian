@@ -1,6 +1,6 @@
 # Meridian · First Light
 
-**0.9.11 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.12 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
@@ -8,7 +8,9 @@ Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v
 
 ## Faces of the watch
 
-Press **O** on the bridge, then **1–4** to meet Sen, Vale, Idris and Park. Their illustrated portraits appear in scripted reports and local conversations. Officers switch between reporting and listening poses as scripted lines and local replies arrive. Press **F2** during a bridge conversation to see the officer at their console in real time. Press it again for the illustrated view. The camera preference lasts for this play session. Mouth gestures follow text duration without phoneme tracking.
+Press **O** on the bridge, then **1–4** to meet Sen, Vale, Idris and Park. Their illustrated portraits appear in scripted reports and local conversations. Officers switch between reporting and listening poses as scripted lines and local replies arrive. Press **F2** during a bridge conversation to see the officer at their console in real time. Press it again for the illustrated view. The camera preference lasts for this play session. Each officer has an individual head mesh and a jaw blend shape. The live view uses a soft key light. Pupils shift, eyelids close gradually and brows respond to questions. Jaw motion, pauses and lip rounding follow written text. This approximates a speaking rhythm without analysing audio.
+
+To edit the four head models, open their GLBs from `godot/art` in Blender or rebuild with `blender -b -t 2 -P tools/build_heads.py`. Keep the Sculpt node, Jaw shape key and both brow names intact. The eyes and lips are attached at runtime. The three ship classes also have tapered engine supports and illuminated service panels.
 
 From the bridge, press **V**, then **F3** for an orbiting exterior shot. Use the wheel for distance, **F10** for a clean view and the mouse to resume manual control. Try all three classes with **Tab**.
 

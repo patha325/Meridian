@@ -53,64 +53,38 @@ func officer(g,pos):
 
  matte(root)
 
-# Sections specify height, half-width and front/back depth. Broad cheek
-# planes flatten into the chin, keeping the jaw distinct from the neck.
-func section(row,a):
- return Vector3(row[1]*sin(a),row[0],lerpf(row[2],row[3],.5-.5*cos(a)))
-
-func profile(g,parent,rows,color):
- var mesh=SurfaceTool.new()
- mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
- for j in range(rows.size()-1):
-  for n in range(32):
-   for k in [0,2,1,1,2,3]:
-    mesh.add_vertex(section(rows[j+(k>>1)],TAU*(n+(k&1))/32.))
- mesh.index()
- mesh.generate_normals()
- var item=g.place(parent,mesh.commit(),Vector3.ZERO,color)
- item.material_override=item.material_override.duplicate()
- item.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
- return item
+const HEADS=[preload("res://art/park.glb"),preload("res://art/vale.glb"),preload("res://art/sen.glb"),preload("res://art/idris.glb")]
+var jaws=[]
+var brows=[]
+var pupils=[]
 
 func portrait(g,head,idx):
- var skin=SKIN[idx]
- var hair=[Color("27212a"),Color("63392e"),Color("342525"),Color("26222b")][idx]
- var jaw=[.111,.118,.098,.124][idx]
- profile(g,head,[[-.183,.006,-.131,-.109],[-.173,.062,-.158,-.026],[-.122,jaw,-.168,.068],[-.064,.142,-.175,.135],[-.022,.155,-.178,.167],[.018,.152,-.165,.18],[.055,.15,-.177,.184],[.118,.143,-.153,.163],[.167,.106,-.112,.125],[.202,.005,-.014,.016]],skin)
- profile(g,head,[[-.062,.018,-.197,-.148],[-.05,.034,-.221,-.146],[-.033,.024,-.219,-.143],[.04,.015,-.172,-.134]],skin)
- mouths.append(g.oval(head,Vector3(0,-.099,-.168),Vector3(.099,.012,.014),skin.darkened(.58)))
- var lip=skin.lerp(Color("953f40"),.46)
- lips.append(g.oval(head,Vector3(0,-.105,-.169),Vector3(.082,.011,.014),lip))
+ var face=HEADS[idx].instantiate()
+ head.add_child(face)
+ jaws.append(face.get_node("Sculpt"))
+ brows.append([face.get_node("BrowL"),face.get_node("BrowR")])
+ var lip=SKIN[idx].lerp(Color("8e3938"),.6)
+ mouths.append(g.oval(head,Vector3(0,-.088,-.151),Vector3(.079,.005,.009),Color("391e22")))
+ lips.append(g.oval(head,Vector3(0,-.094,-.15),Vector3(.075,.011,.013),lip))
  for side in [-1,1]:
-  g.oval(head,Vector3(.022*side,-.094,-.17),Vector3(.052,.009,.012),lip.darkened(.16)).rotation.z=-.1*side
- profile(g,head,[[.088,.154,-.167,.192],[.139,.152,-.148,.188],[.19,.114,-.106,.151],[.222,.048,-.045,.079],[.227,0.,.018,.018]],hair)
- g.oval(head,Vector3(0,.039,.096),Vector3(.307,.33,.213),hair)
- for side in [-1,1]:
-  var temple=g.oval(head,Vector3(.134*side,.066,.007),Vector3(.061,.177,.224),hair)
-  temple.rotation.x=-.26
-  g.oval(head,Vector3(.151*side,-.024,.005),Vector3(.042,.104,.056),skin)
-  var eye=g.group(head,Vector3(.063*side,.005,-.155))
-  eye.rotation.y=-side*.38
+  var upper=g.oval(head,Vector3(side*.018,-.084,-.15),Vector3(.045,.009,.012),lip.darkened(.13))
+  upper.rotation.z=-side*.11
+  upper.rotation.y=-side*.13
+  var eye=g.group(head,Vector3(.056*side,.002,-.125))
+  eye.rotation.y=-side*.43
   eyes.append(eye)
-  g.oval(eye,Vector3.ZERO,Vector3(.059,.021,.015),Color("d9cac0"))
-  g.oval(eye,Vector3(0,0,-.007),Vector3(.021,.022,.008),Color("342b2a"))
-  g.oval(eye,Vector3(.004,.004,-.011),Vector3.ONE*.005,g.WHITE)
-  g.oval(head,Vector3(.065*side,.042,-.16),Vector3(.087,.012,.014),hair).rotation.y=-side*.38
-  g.oval(head,Vector3(.169*side,-.027,.007),Vector3(.019,.059,.044),g.INK)
-  g.oval(head,Vector3(.18*side,-.027,.007),Vector3(.007,.024,.016),g.ICE,true)
- if idx==2:
-  for lock in range(13):
-   var a=PI*lock/12.
-   var tuft=g.oval(head,Vector3(.154*cos(a),.068+.122*sin(a)+.012*sin(5.*a),-.083-.05*sin(a)),Vector3(.081,.109,.102),hair.lightened(.025*(lock%3)))
-   tuft.rotation.z=.51*cos(a)+.19
-  g.oval(head,Vector3(0,.087,.211),Vector3(.214,.196,.183),hair)
-  var tie=g.ring(head,0,.086,.006,g.GOLD)
-  tie.position=Vector3(0,.08,.168)
-  tie.rotation.x=PI/2
- elif idx==1:
-  g.oval(head,Vector3(.024,.158,-.043),Vector3(.306,.14,.278),hair).rotation.z=.15
- elif idx==3:
-  profile(g,head,[[-.191,.016,-.126,-.092],[-.173,.083,-.165,-.024],[-.121,.129,-.17,.071],[-.088,.139,-.159,.088]],hair)
+  g.oval(eye,Vector3.ZERO,Vector3(.056,.021,.017),Color("e1d3c4"))
+  var pupil=g.group(eye,Vector3(0,.001,-.008))
+  pupils.append(pupil)
+  g.oval(pupil,Vector3.ZERO,Vector3(.021,.021,.007),Color("593829"))
+  g.oval(pupil,Vector3(0,0,-.002),Vector3(.012,.014,.006),Color("17171b"))
+  g.oval(pupil,Vector3(-.003,.003,-.005),Vector3.ONE*.0037,g.WHITE,true)
+  for n in range(7):
+   var f=(n-3)/3.
+   var lash=g.oval(eye,Vector3(.026*f,.011-.009*f*f,-.005),Vector3(.012,.003,.006),Color("352320"))
+   lash.rotation.z=-.56*f
+  g.oval(head,Vector3(side*.151,-.025,.001),Vector3(.017,.041,.035),g.INK)
+  g.oval(head,Vector3(side*.16,-.024,.001),Vector3(.006,.019,.016),g.ICE,true)
 
 func matte(node):
  if node is MeshInstance3D and node.material_override is StandardMaterial3D:
@@ -218,14 +192,24 @@ func tick(g,dt):
   var focused=g.conversation.speaker==[3,1,0,2][j]
   var voice=g.conversation.speech if focused else 0.
   if focused and g.conversation.screen.visible: facing=g.conversation.angle_for(h)
-  mouths[j].scale.y=.006+.012*voice
-  mouths[j].position.y=-.099-.003*voice
-  lips[j].position.y=-.105-.008*voice
-  h.rotation.y=lerp_angle(h.rotation.y,facing if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
-  h.rotation.x=(.018 if focused else -.14)+.055*sin(1.4*t+j)+.046*voice
-  h.position.y=.604+.008*sin(1.85*t+j)
+  var rounded=g.conversation.rounded if focused else 0.
+  var lift=g.conversation.lift if focused else 0.
+  var brow=.0014*sin(t*1.73+j)+.005*lift
+  jaws[j].set_blend_shape_value(0,voice)
+  mouths[j].scale=Vector3(.078-.029*rounded,.004+.014*voice,.01)
+  mouths[j].position.y=-.088-.006*voice
+  lips[j].position.y=-.094-.012*voice
+  lips[j].scale.x=.077-.028*rounded
+  h.rotation.y=lerp_angle(h.rotation.y,facing+.032*sin(t*1.43) if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
+  h.rotation.x=(.018 if focused else -.14)+.036*sin(1.4*t+j)+.025*voice
+  h.rotation.z=.034*sin(t*.87+j)+lift*.028
+  h.position.y=.604+.005*sin(1.85*t+j)
+  var blink=absf(fmod(t+j*.72,3.54+j*.21)-.17)
   for k in range(2):
-   eyes[j*2+k].scale.y=.08 if fmod(t+j*.72,3.8)<.115 else 1.
+   brows[j][k].position.y=brow*(1. if k else .71)
+   eyes[j*2+k].scale.y=.048+.952*smoothstep(.018,.114,blink)
+   var gaze=sin(floor(t*.86+j)*37.)*(.002 if focused else .004)
+   pupils[j*2+k].position.x=lerpf(pupils[j*2+k].position.x,gaze,minf(1.,dt*16.))
    var phase=t*(3.7+.3*j)+k*PI+j
    hands[j*2+k].rotation.x=.45+.075*maxf(0.,sin(phase))+.018*sin(phase*3.)
    hands[j*2+k].rotation.y=.11*sin(.4*phase)

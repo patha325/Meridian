@@ -1104,7 +1104,16 @@ func check_interior():
   if not conversation.speaking or portrait.texture!=conversation.SPEAK: return false
   press_key(KEY_F2)
   if not conversation.screen.visible or conversation.feed.render_target_update_mode!=SubViewport.UPDATE_ALWAYS: return false
+  var station=conversation.STATIONS[i]
+  var jaw=interior.jaws[station]
+  if jaw.get_blend_shape_count()!=1 or jaw.find_blend_shape_by_name("Jaw")!=0: return false
+  conversation.say(self,"aou?")
+  conversation.tick(self,.14)
+  interior.tick(self,.14)
+  if jaw.get_blend_shape_value(0)<.5: return false
   conversation.tick(self,10.)
+  interior.tick(self,.1)
+  if jaw.get_blend_shape_value(0)>.01: return false
   if conversation.speaking or portrait.texture!=conversation.LISTEN: return false
   press_key(KEY_F2)
   if conversation.screen.visible: return false
@@ -1168,7 +1177,7 @@ func check_story():
 var freeze_transit=false
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","exterior","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1196,6 +1205,8 @@ func capture():
   if shot=="camera":
    watch.talk(0)
    press_key(KEY_F2)
+  if shot in ["vale_live","idris_live","park_live"]:
+   watch.talk(["camera","vale_live","idris_live","park_live"].find(shot))
   if shot=="exterior":
    press_key(KEY_F2)
    close_page()

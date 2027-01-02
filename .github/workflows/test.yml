@@ -83,6 +83,7 @@ jobs:
         run: |
           python -m pip install Pillow
           timeout 450 xvfb-run -a /tmp/godot --audio-driver Dummy -- --capture 2>&1 | tee /tmp/render.log
+          test -s ../vale_live.png && test -s ../idris_live.png && test -s ../park_live.png
           test -s ../camera.png && test -s ../listening.png && test -s ../hangar.png
           test -s ../vale.png && test -s ../idris.png && test -s ../park.png && test -s ../impact.png
           test -s ../warp.png && test -s ../vista.png
@@ -101,6 +102,9 @@ jobs:
             idris.png
             park.png
             camera.png
+            vale_live.png
+            idris_live.png
+            park_live.png
             listening.png
             hangar.png
             warp.png
@@ -136,7 +140,7 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.9.11-preview-Windows
+          name: Meridian-0.9.12-preview-Windows
           path: |
             build/
             dialogue/*.py

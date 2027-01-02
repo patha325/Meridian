@@ -12,6 +12,10 @@ var speaker=-1
 var remaining=0.
 var elapsed=0.
 var speech=0.
+var rounded=0.
+var lift=0.
+var beats=[]
+var duration=0.
 var speaking=false
 
 func setup(g):
@@ -23,6 +27,13 @@ func setup(g):
  feed.add_child(lens)
  lens.current=true
  lens.near=.035
+ var key=OmniLight3D.new()
+ key.position=Vector3(-.28,.21,-.43)
+ key.light_color=Color("ffe3cb")
+ key.light_energy=.34
+ key.omni_range=1.05
+ lens.add_child(key)
+ key.hide()
  screen.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  screen.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
  screen.texture=feed.get_texture()
@@ -51,7 +62,21 @@ func bind(g,index,words):
 
 func say(g,words):
  remaining=clampf(words.length()/17.,1.7,9.) if speaker>=0 and words!="" else 0.
+ duration=remaining
  speech=0.
+ rounded=0.
+ lift=0.
+ beats.clear()
+ # Text cadence only. A punctuation hold leaves the jaw at rest.
+ for c in words.to_lower().left(480):
+  var beat=Vector3(.29,0.,0.)
+  if c in "aeiäé": beat=Vector3(.89,0.,.31)
+  elif c in "ouöå": beat=Vector3(.66,.8,.19)
+  elif c in "bmp ": beat=Vector3.ZERO
+  elif c in ".!?,…":
+   beat=Vector3(0.,0.,.96 if c=="?" else .04)
+   for i in range(3 if c=="," else 5): beats.append(beat)
+  beats.append(beat)
  pose(g,remaining>0.)
 
 func pose(g,on):
@@ -64,6 +89,7 @@ func pose(g,on):
 
 func refresh(g):
  screen.visible=live and speaker>=0 and not g.outside and g.decks.current==0
+ lens.get_child(0).visible=screen.visible
  feed.render_target_update_mode=SubViewport.UPDATE_ALWAYS if screen.visible else SubViewport.UPDATE_DISABLED
  if screen.visible:
   var h=g.interior.heads[STATIONS[speaker]]
@@ -88,6 +114,10 @@ func tick(g,dt):
  g.portrait.material.set_shader_parameter("push",smoothstep(0.,4.,elapsed)*.034)
  remaining=maxf(0.,remaining-dt)
  if remaining<=0. and speaking: pose(g,false)
- var beat=absf(sin(elapsed*12.3)*cos(elapsed*4.8))
- speech=move_toward(speech,beat if speaking else 0.,dt*10.)
+ var target=Vector3.ZERO
+ if speaking and not beats.is_empty():
+  target=beats[clampi(int((1.-remaining/duration)*beats.size()),0,beats.size()-1)]
+ speech=move_toward(speech,target.x,dt*11.)
+ rounded=move_toward(rounded,target.y,dt*9.)
+ lift=move_toward(lift,target.z,dt*4.)
  if screen.visible: frame(g.interior.heads[STATIONS[speaker]])
