@@ -1,5 +1,6 @@
 extends RefCounted
 
+var lips=[]
 var mouths=[]
 var heads=[]
 var hands=[]
@@ -78,7 +79,10 @@ func portrait(g,head,idx):
  profile(g,head,[[-.183,.006,-.131,-.109],[-.173,.062,-.158,-.026],[-.122,jaw,-.168,.068],[-.064,.142,-.175,.135],[-.022,.155,-.178,.167],[.018,.152,-.165,.18],[.055,.15,-.177,.184],[.118,.143,-.153,.163],[.167,.106,-.112,.125],[.202,.005,-.014,.016]],skin)
  profile(g,head,[[-.062,.018,-.197,-.148],[-.05,.034,-.221,-.146],[-.033,.024,-.219,-.143],[.04,.015,-.172,-.134]],skin)
  mouths.append(g.oval(head,Vector3(0,-.099,-.168),Vector3(.099,.012,.014),skin.darkened(.58)))
- g.oval(head,Vector3(0,-.107,-.165),Vector3(.078,.012,.015),skin.darkened(.19))
+ var lip=skin.lerp(Color("953f40"),.46)
+ lips.append(g.oval(head,Vector3(0,-.105,-.169),Vector3(.082,.011,.014),lip))
+ for side in [-1,1]:
+  g.oval(head,Vector3(.022*side,-.094,-.17),Vector3(.052,.009,.012),lip.darkened(.16)).rotation.z=-.1*side
  profile(g,head,[[.088,.154,-.167,.192],[.139,.152,-.148,.188],[.19,.114,-.106,.151],[.222,.048,-.045,.079],[.227,0.,.018,.018]],hair)
  g.oval(head,Vector3(0,.039,.096),Vector3(.307,.33,.213),hair)
  for side in [-1,1]:
@@ -95,6 +99,10 @@ func portrait(g,head,idx):
   g.oval(head,Vector3(.169*side,-.027,.007),Vector3(.019,.059,.044),g.INK)
   g.oval(head,Vector3(.18*side,-.027,.007),Vector3(.007,.024,.016),g.ICE,true)
  if idx==2:
+  for lock in range(13):
+   var a=PI*lock/12.
+   var tuft=g.oval(head,Vector3(.154*cos(a),.068+.122*sin(a)+.012*sin(5.*a),-.083-.05*sin(a)),Vector3(.081,.109,.102),hair.lightened(.025*(lock%3)))
+   tuft.rotation.z=.51*cos(a)+.19
   g.oval(head,Vector3(0,.087,.211),Vector3(.214,.196,.183),hair)
   var tie=g.ring(head,0,.086,.006,g.GOLD)
   tie.position=Vector3(0,.08,.168)
@@ -210,7 +218,9 @@ func tick(g,dt):
   var focused=g.conversation.speaker==[3,1,0,2][j]
   var voice=g.conversation.speech if focused else 0.
   if focused and g.conversation.screen.visible: facing=g.conversation.angle_for(h)
-  mouths[j].scale.y=.012+.024*voice
+  mouths[j].scale.y=.006+.012*voice
+  mouths[j].position.y=-.099-.003*voice
+  lips[j].position.y=-.105-.008*voice
   h.rotation.y=lerp_angle(h.rotation.y,facing if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
   h.rotation.x=(.018 if focused else -.14)+.055*sin(1.4*t+j)+.046*voice
   h.position.y=.604+.008*sin(1.85*t+j)

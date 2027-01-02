@@ -31,8 +31,13 @@ func setup(g):
  screen.hide()
  g.portrait.add_child(caption)
  caption.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
- caption.position=Vector2(24,-70)
- caption.add_theme_stylebox_override("normal",g.card())
+ caption.offset_left=24
+ caption.offset_right=307
+ caption.offset_top=-69
+ caption.offset_bottom=-23
+ var card=g.card()
+ card.set_content_margin_all(12)
+ caption.add_theme_stylebox_override("normal",card)
  caption.add_theme_font_size_override("font_size",15)
  caption.add_theme_color_override("font_color",g.ICE)
  caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -74,8 +79,8 @@ func frame(h):
  var anchor=h.get_parent().global_position+Vector3(0,.60,-.035)
  var radius=.86+.018*sin(elapsed*.67)
  lens.global_position=anchor+Vector3(-sin(turn)*radius,.047+.009*sin(elapsed*.92),-cos(turn)*radius)
- lens.look_at(anchor-Vector3.UP*.135)
- lens.fov=52.-3.*smoothstep(0.,2.8,elapsed)
+ lens.look_at(anchor-Vector3.UP*.115)
+ lens.fov=61.-2.*smoothstep(0.,2.8,elapsed)
 
 func tick(g,dt):
  if speaker<0: return
