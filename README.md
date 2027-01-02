@@ -1,10 +1,16 @@
 # Meridian · First Light
 
-**0.9.13 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.14 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Fleet inspection
+
+Press **V** from the bridge and **F11** to cycle between an elevated aft view, the underside and a plan view. **Tab** changes ship while keeping the same angle and proportional distance. **F10** hides the HUD. Move the mouse or use the wheel to leave the preset, or press **H** for the helm.
+
+Meridian has swept shoulders framing the launch bay. Kestrel carries a short armoured delta wing with twin impulse banks. Tern carries a curved interferometer below its engine pair. They share the saucer fittings, hangar, deflector and propulsion effects. The three engineering hulls are separate GLBs under `godot/art`. Rebuild them from the repository root with `blender -b -t 2 -P tools/build_fleet.py` using Blender 4.3.2.
 
 ## At the controls
 

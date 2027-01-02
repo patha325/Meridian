@@ -60,6 +60,7 @@ jobs:
         run: |
           /tmp/godot --headless --import
           timeout 45 /tmp/godot --headless -- --test | tee /tmp/story.log
+          grep -q 'nine camera views passed' /tmp/story.log
           grep -q 'range gates and bridge return passed' /tmp/story.log
           grep -q 'victory, defeat and restore passed' /tmp/story.log
           grep -q 'transfer, resupply, hail and isolation passed' /tmp/story.log
@@ -83,6 +84,7 @@ jobs:
         run: |
           python -m pip install Pillow
           timeout 450 xvfb-run -a /tmp/godot --audio-driver Dummy -- --capture 2>&1 | tee /tmp/render.log
+          test -s ../cruiser.png && test -s ../escort.png && test -s ../survey.png && test -s ../ventral.png
           test -s ../vale_live.png && test -s ../idris_live.png && test -s ../park_live.png
           test -s ../camera.png && test -s ../listening.png && test -s ../hangar.png
           test -s ../vale.png && test -s ../idris.png && test -s ../park.png && test -s ../impact.png
@@ -106,6 +108,10 @@ jobs:
             idris_live.png
             park_live.png
             listening.png
+            cruiser.png
+            escort.png
+            survey.png
+            ventral.png
             hangar.png
             warp.png
             vista.png
@@ -140,7 +146,7 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.9.13-preview-Windows
+          name: Meridian-0.9.14-preview-Windows
           path: |
             build/
             dialogue/*.py

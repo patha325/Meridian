@@ -60,6 +60,9 @@ var outside=false
 var saved_position: Vector3
 var cinema=false
 var orbit_angle=.69
+# Angle, elevation and distance in unscaled hull coordinates.
+const INSPECTION=[Vector3(2.28,.86,19.9),Vector3(-.84,-.38,16.6),Vector3(1.57,1.46,17.4)]
+var inspection=-1
 var elevation=.29
 var distance=18.0
 
@@ -594,7 +597,13 @@ func _unhandled_input(e):
   if e.keycode==KEY_U and not tactics.active:
    nav.depart(self,stars.STARS[sector.current].home)
    return
+  if e.keycode==KEY_F11 and outside and not helm:
+   cinema=false
+   inspection=(inspection+1)%INSPECTION.size()
+   inspect_hull()
+   return
   if e.keycode==KEY_F3 and outside and not helm:
+   inspection=-1
    cinema=not cinema
    if cinema:
     elevation=.18
@@ -678,12 +687,14 @@ func _unhandled_input(e):
  if e is InputEventMouseButton and e.pressed:
   Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
   if outside and not helm and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+   inspection=-1
    distance=clamp(distance+(1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),12.,46.)
    position_orbit()
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
   if outside:
    if helm: return
    cinema=false
+   inspection=-1
    orbit_angle-=e.relative.x*.004
    elevation=clamp(elevation+e.relative.y*.004,-1.47,1.47)
    position_orbit()
@@ -783,9 +794,23 @@ func check_fleet():
  var start=camera.position
  press_key(KEY_V)
  if fleet.size()!=3 or deck.visible or not space.visible: return false
+ var unique=[]
  for i in range(fleet.size()):
   var vessel=fleet[i]
   var initial=vessel.transform
+  var frame=vessel.engineering.get_node("Engineering").mesh
+  if frame in unique or frame.get_surface_count()<6: return false
+  unique.append(frame)
+  if i==0: press_key(KEY_F11)
+  for view in range(INSPECTION.size()):
+   if inspection!=view or not is_equal_approx(camera.position.distance_to(ship.position),INSPECTION[view].z*ship.spec.size): return false
+   if not camera.is_position_in_frustum(ship.position): return false
+   for part in ship.find_children("*","MeshInstance3D",true,false):
+    if not part.is_visible_in_tree(): continue
+    for corner in range(8):
+     if not camera.is_position_in_frustum(part.to_global(part.get_aabb().get_endpoint(corner))): return false
+   press_key(KEY_F11)
+  if vessel.transform!=initial or vessel.speed!=0.: return false
   if ship!=vessel or vessel.collectors.size()!=2: return false
   for cap in vessel.collectors:
    if absf(vessel.to_local(cap.global_position).x)<4.8*vessel.spec.beam*vessel.spec.size: return false
@@ -798,7 +823,9 @@ func check_fleet():
   press_key(KEY_TAB)
   if vessel.speed!=0. or vessel.position==initial.origin: return false
   vessel.transform=initial
+ print("Shipyard: three unique engineering hulls and nine camera views passed")
  press_key(KEY_H)
+ if inspection!=-1: return false
  press_key(KEY_E)
  if not helm or sample: return false
  press_key(KEY_F)
@@ -1189,7 +1216,7 @@ func check_story():
 var freeze_transit=false
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","cruiser","escort","survey","ventral","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1223,7 +1250,12 @@ func capture():
    press_key(KEY_F2)
    close_page()
    set_exterior(true)
+  if shot in ["cruiser","escort","survey","ventral"]:
+   if shot=="cruiser" or shot=="ventral": press_key(KEY_F11)
+   else: press_key(KEY_TAB)
+   hud.hide()
   if shot=="hangar":
+   select_ship(0)
    press_key(KEY_F3)
    orbit_angle=PI-.34
    distance=12.
@@ -1408,7 +1440,15 @@ func objective():
 func key_axis(positive,negative):
  return int(Input.is_key_pressed(positive))-int(Input.is_key_pressed(negative))
 
+func inspect_hull():
+ var view=INSPECTION[inspection]
+ orbit_angle=view.x
+ elevation=view.y
+ distance=view.z
+ position_orbit()
+
 func set_exterior(enable):
+ inspection=-1
  sector.inbound=false
  outside=enable
  deck.visible=not enable
@@ -1430,14 +1470,16 @@ func select_ship(index):
  elevation=.29
  distance=18.
  set_helm(helm)
+ if inspection>=0: inspect_hull()
 
 func set_helm(enable):
+ if enable: inspection=-1
  cinema=false
  sector.inbound=false
  helm=enable
  ship.speed=0.
  title.text="  "+str(ship.name).to_upper()+"     /     "+ship.role.to_upper()+"     /     "+("HELM" if helm else "EXTERIOR")
- prompt.text="TAB   SHIP     •     H   INSPECT     •     I   STARS     •     G   MAP     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     F3   FLYBY     •     WHEEL   ZOOM     •     V   BRIDGE"
+ prompt.text="TAB   SHIP     •     H   INSPECT     •     I   STARS     •     G   MAP     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     F3   FLYBY     •     F11   INSPECT     •     V   BRIDGE"
  position_orbit()
  update_flight()
  telemetry.show()

@@ -6,6 +6,12 @@ const INK=Color("122539")
 const BRASS=Color("c69d60")
 const PLASMA=Color("269aff")
 const LAMP=Color("ffd491")
+const HULLS={
+ "Cruiser":preload("res://art/cruiser.glb"),
+ "Escort":preload("res://art/escort.glb"),
+ "Survey":preload("res://art/survey.glb")
+}
+var engineering: Node3D
 var builder
 var collectors=[]
 var damage: Node3D
@@ -122,9 +128,9 @@ func construct(root,registry:String,kind:String):
  nameplate.rotation.x=-1.39
  nameplate.position=Vector3(0,.49,2.04)
  s.add_child(nameplate)
- # Swept neck and scalloped lower aft profile.
- root.box(model,Vector3(0,-.09,.9),Vector3(1.36,1.92,1.74),PEARL).rotation.x=.42
- shell(model,[[-5.7,0,-.92,-.92],[-5.54,.48,-1.12,-.70],[-4,.81,-1.22,-.43],[-2.65,.94,-1.34,-.32],[-1.42,1.05,-1.84,-.25],[0,1.26,-2.36,-.24],[1.94,1.2,-2.37,-.31],[2.65,.89,-2.19,-.49],[2.7,0,-1.34,-1.34]],PEARL)
+ # Class-specific engineering hulls share deflector and hangar sockets.
+ engineering=HULLS[kind].instantiate()
+ model.add_child(engineering)
  var hangar=preload("res://art/hangar.glb").instantiate()
  model.add_child(hangar)
  hangar.position=Vector3(0,-.89,-5.18)
@@ -138,10 +144,6 @@ func construct(root,registry:String,kind:String):
  for sign_x in [-1,1]:
   var a=Vector3(.55*sign_x,-.89,-1.63)
   var b=Vector3(spec.span*sign_x,spec.lift,-3.04)
-  for n in range(11):
-   var z=-3.6+n*.52
-   var x=.82+.4*smoothstep(-3.,.4,z)
-   root.box(model,Vector3(sign_x*x,-.91,z),Vector3(.09,.069,.17),LAMP if n%3 else PLASMA,true)
   var pylon=root.group(model,(a+b)*.5)
   pylon.basis=Basis(Quaternion(Vector3.UP,(b-a).normalized()))
   # Cross sections narrow through the span, then flare into a nacelle saddle.
@@ -179,22 +181,6 @@ func construct(root,registry:String,kind:String):
   for d in [-1,1]:
    for k in range(10):
     root.box(pod,Vector3(d*(.488+.015*k),0,-2.83+k*.48),Vector3(.064,.285,.038),EDGE)
-  for n in range(3):
-   root.box(model,Vector3(sign_x*(.115+n*.178),-.76,-5.42+n*.14),Vector3(.2,.084,.085),Color("ff6638"),true)
-
-  if kind=="Escort":
-   # Short paired outboard impulse housings.
-   var rail=root.group(model,Vector3(sign_x*1.95,.68,-.58))
-   root.box(rail,Vector3.ZERO,Vector3(.88,.52,3.8),EDGE)
-   root.box(rail,Vector3(0,0,-1.92),Vector3(.69,.24,.05),Color("ff6435"),true)
- if kind=="Survey":
-  # Aft interferometer stays below the engine sightline.
-  root.box(model,Vector3(0,.1,-4),Vector3(.42,2.,.57),EDGE)
-  root.box(model,Vector3(0,1.08,-4),Vector3(7.6,.34,.72),PEARL)
-  for i in range(-8,9):
-   root.box(model,Vector3(i*.42,1.08,-4.38),Vector3(.32,.17,.06),PLASMA,true)
-  root.oval(model,Vector3(0,1.08,-4),Vector3(2.3,.75,2.3),INK)
-  band(model,1.27,1.,.045,PLASMA,true).position.z=-4
 
 var drive_lights=[]
 func drive_glow(transit):
