@@ -125,6 +125,10 @@ func construct(root,registry:String,kind:String):
  # Swept neck and scalloped lower aft profile.
  root.box(model,Vector3(0,-.09,.9),Vector3(1.36,1.92,1.74),PEARL).rotation.x=.42
  shell(model,[[-5.7,0,-.92,-.92],[-5.54,.48,-1.12,-.70],[-4,.81,-1.22,-.43],[-2.65,.94,-1.34,-.32],[-1.42,1.05,-1.84,-.25],[0,1.26,-2.36,-.24],[1.94,1.2,-2.37,-.31],[2.65,.89,-2.19,-.49],[2.7,0,-1.34,-1.34]],PEARL)
+ var hangar=preload("res://art/hangar.glb").instantiate()
+ model.add_child(hangar)
+ hangar.position=Vector3(0,-.89,-5.18)
+ hangar.scale.x=spec.beam
  var dish=Vector3(0,-1.34,2.68)
  root.oval(model,dish,Vector3(1.78,1.72,.35),INK)
  for i in range(6):

@@ -26,6 +26,7 @@ var prompt := Label.new()
 var title := Label.new()
 var dialogue := PanelContainer.new()
 var options := VBoxContainer.new()
+var conversation=preload("res://conversation.gd").new()
 var portrait := TextureRect.new()
 var station := ""
 var choice_list: Array = []
@@ -57,6 +58,7 @@ var response: Label
 var in_chat=false
 var outside=false
 var saved_position: Vector3
+var cinema=false
 var orbit_angle=.69
 var elevation=.29
 var distance=18.0
@@ -118,26 +120,14 @@ func group(parent,pos) -> Node3D:
  return g
 
 func chair(pos:Vector3):
- var g=group(self,pos)
- drum(g,.23,.22,.46,FLOOR)
- oval(g,Vector3(0,.52,0),Vector3(1.05,.29,.88),INK)
- oval(g,Vector3(0,.96,.29),Vector3(.97,1.25,.32),WHITE).rotation.x=.13
- oval(g,Vector3(0,1.04,.34),Vector3(.89,1.13,.3),INK).rotation.x=.13
- for side in [-1,1]:
-  var arm=Vector3(side*.5,.82,0)
-  oval(g,arm,Vector3(.24,.28,1.02),WHITE)
-  box(g,arm+Vector3(0,.13,-.1),Vector3(.15,.024,.42),INK)
-  for n in range(4):
-   box(g,arm+Vector3(0,.15,-.1-n*.056),Vector3(.1,.01,.019),ICE,true)
- ring(g,1.24,.088,.012,LIGHT,true).rotation.x=PI/2
- g.get_child(-1).position.z=.54
+ var seat=preload("res://art/command_seat.glb").instantiate()
+ add_child(seat)
+ seat.position=pos
 
 func console(pos,side):
  var g=group(self,pos)
  g.rotation.y=side*-.20
- drum(g,.52,.62,1.04,WHITE,1.42).scale=Vector3(1.65,1,.75)
- drum(g,1.04,.9,.06,GOLD).scale=Vector3(1.65,1,.75)
- drum(g,1.093,.91,.068,INK).scale=Vector3(1.65,1,.75)
+ g.add_child(preload("res://art/flight_console.glb").instantiate())
  var display=group(g,Vector3(0,1.44,-.16))
  display.rotation.x=-.39
  box(display,Vector3.ZERO,Vector3(2.33,.68,.095),INK)
@@ -283,6 +273,7 @@ func interface_setup():
  portrait.resized.connect(func():
   portrait.material.set_shader_parameter("aspect",portrait.size.x/maxf(1.,portrait.size.y)))
  portrait.hide()
+ conversation.setup(self)
  hud.add_child(dialogue)
  dialogue.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
  dialogue.set_anchor_and_offset(SIDE_LEFT,.46,0)
@@ -322,6 +313,7 @@ func page(heading,body,items,officer=-1):
  if heading=="IDRIS   /   ENGINEERING": officer=2
  if heading=="PARK   /   SECOND WATCH": officer=3
  portrait.visible=officer>=0
+ conversation.bind(self,officer,body)
  if portrait.visible:
   watch.speaker=officer
   portrait.material.set_shader_parameter("cell",Vector2(officer%2,officer>>1))
@@ -368,6 +360,7 @@ func close_page():
  in_chat=false
  dialogue.hide()
  portrait.hide()
+ conversation.bind(self,-1,"")
  choice_list=[]
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
@@ -470,7 +463,9 @@ func choose(i):
 func _ready():
  add_child(chat)
  chat.answer.connect(func(text):
-  if in_chat and is_instance_valid(response): response.text=text)
+  if in_chat and is_instance_valid(response):
+   response.text=text
+   conversation.say(self,text))
  add_child(deck)
  build_deck()
  for child in get_children():
@@ -517,6 +512,10 @@ func _ready():
  if "--capture" in OS.get_cmdline_user_args(): capture()
 
 func _unhandled_input(e):
+ if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F2 and portrait.visible and not decks.current and not outside:
+  conversation.live=not conversation.live
+  conversation.refresh(self)
+  return
  if e is InputEventKey and e.pressed and not e.echo and not watch.active and not dialogue.visible and not chart.visible and not atlas.visible:
   if e.keycode==KEY_F10:
    hud.visible=not hud.visible
@@ -594,6 +593,13 @@ func _unhandled_input(e):
    return
   if e.keycode==KEY_U and not tactics.active:
    nav.depart(self,stars.STARS[sector.current].home)
+   return
+  if e.keycode==KEY_F3 and outside and not helm:
+   cinema=not cinema
+   if cinema:
+    elevation=.18
+    distance=15.
+   position_orbit()
    return
   if outside and helm:
    if not tactics.active and sector.current>=3 and e.keycode in [KEY_E,KEY_F]:
@@ -677,6 +683,7 @@ func _unhandled_input(e):
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
   if outside:
    if helm: return
+   cinema=false
    orbit_angle-=e.relative.x*.004
    elevation=clamp(elevation+e.relative.y*.004,-1.47,1.47)
    position_orbit()
@@ -691,6 +698,7 @@ func _process(dt):
  stars.seconds+=dt
  elapsed+=dt
  sound.update(self,dt)
+ conversation.tick(self,dt)
  interior.tick(self,dt)
  sector.advance(dt,self)
  dispatch.tick(self,dt)
@@ -715,6 +723,10 @@ func _process(dt):
   watch.room_step(dt)
   return
  if outside:
+  if cinema and not helm:
+   orbit_angle+=.13*dt
+   elevation=.18+.24*sin(orbit_angle*2.)
+   position_orbit()
   if helm:
    var axes=Vector3(key_axis(KEY_DOWN,KEY_UP),key_axis(KEY_LEFT,KEY_RIGHT),key_axis(KEY_D,KEY_A))
    var step=minf(dt,.05)
@@ -1089,10 +1101,18 @@ func check_watch():
 func check_interior():
  for i in range(4):
   watch.talk(i)
+  if not conversation.speaking or portrait.texture!=conversation.SPEAK: return false
+  press_key(KEY_F2)
+  if not conversation.screen.visible or conversation.feed.render_target_update_mode!=SubViewport.UPDATE_ALWAYS: return false
+  conversation.tick(self,10.)
+  if conversation.speaking or portrait.texture!=conversation.LISTEN: return false
+  press_key(KEY_F2)
+  if conversation.screen.visible: return false
   if not portrait.visible or portrait.material.get_shader_parameter("cell")!=Vector2(i%2,i>>1): return false
   close_page()
   if portrait.visible: return false
  if not tactics.effects.shells.is_empty(): return false
+ print("Dialogue: speaking, listening and live camera passed")
  print("Art: portrait routing, shields and burst cleanup passed")
  if interior.heads.size()!=4 or interior.monitors.size()!=10: return false
  if sound.samples.ship.data.size()!=88200: return false
@@ -1148,7 +1168,7 @@ func check_story():
 var freeze_transit=false
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","vale","idris","park","exterior","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","exterior","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1172,10 +1192,22 @@ func capture():
    watch.execute("end drill")
    dispatch.bulletin(self)
   if shot in ["vale","idris","park"]: watch.talk(["sen","vale","idris","park"].find(shot))
+  if shot=="listening": conversation.tick(self,10.)
+  if shot=="camera":
+   watch.talk(0)
+   press_key(KEY_F2)
   if shot=="exterior":
+   press_key(KEY_F2)
    close_page()
    set_exterior(true)
+  if shot=="hangar":
+   press_key(KEY_F3)
+   orbit_angle=PI-.34
+   distance=12.
+   press_key(KEY_F10)
   if shot=="fleet":
+   press_key(KEY_F3)
+   orbit_angle=.69
    distance=39.
    elevation=.46
    position_orbit()
@@ -1329,6 +1361,7 @@ func clear_chat():
  chat.cancel()
  chat.history.clear()
  chat.last_reply="Conversation cleared. Mission progress retained."
+ conversation.say(self,"")
  response.text=chat.last_reply
  entry.clear()
 
@@ -1337,6 +1370,7 @@ func send_question():
  if entry.text.strip_edges()=="" or chat.model=="":
   response.text="Enter a model tag and a question."
   return
+ conversation.say(self,"")
  response.text="Awaiting local reply…"
  if chat.submit(entry.text,mission_facts()+watch.facts()):
   entry.clear()
@@ -1375,11 +1409,12 @@ func select_ship(index):
  set_helm(helm)
 
 func set_helm(enable):
+ cinema=false
  sector.inbound=false
  helm=enable
  ship.speed=0.
  title.text="  "+str(ship.name).to_upper()+"     /     "+ship.role.to_upper()+"     /     "+("HELM" if helm else "EXTERIOR")
- prompt.text="TAB   SHIP     •     H   INSPECT     •     I   STARS     •     G   MAP     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     MOUSE   ORBIT     •     WHEEL   ZOOM     •     V   BRIDGE"
+ prompt.text="TAB   SHIP     •     H   INSPECT     •     I   STARS     •     G   MAP     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     F3   FLYBY     •     WHEEL   ZOOM     •     V   BRIDGE"
  position_orbit()
  update_flight()
  telemetry.show()

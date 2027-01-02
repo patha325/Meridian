@@ -1,6 +1,6 @@
 # Meridian · First Light
 
-**0.9.10 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.11 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
@@ -8,7 +8,11 @@ Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v
 
 ## Faces of the watch
 
-Press **O** on the bridge, then **1–4** to meet Sen, Vale, Idris and Park. Their illustrated portraits appear in scripted reports and local conversations. The portraits are static dialogue art. The walkable decks retain their animated 3D crew.
+Press **O** on the bridge, then **1–4** to meet Sen, Vale, Idris and Park. Their illustrated portraits appear in scripted reports and local conversations. Officers switch between reporting and listening poses as scripted lines and local replies arrive. Press **F2** during a bridge conversation to see the officer at their console in real time. Press it again for the illustrated view. The camera preference lasts for this play session. Mouth gestures follow text duration without phoneme tracking.
+
+From the bridge, press **V**, then **F3** for an orbiting exterior shot. Use the wheel for distance, **F10** for a clean view and the mouse to resume manual control. Try all three classes with **Tab**.
+
+The command seat, flight console, fitted uniform jacket and aft shuttle bay are editable glTF assets in `godot/art`. Rebuild them from the repository root with `blender -b -t 2 -P tools/build_fittings.py` using Blender 4.3.2. The jacket uses a woven fabric shader and department-specific colours.
 
 To see shield effects, press **V**, then **H**, then **T** from the bridge. Incoming fire sends a blue wave across the impacted side. A penetrating hit turns it amber and throws sparks. Disabling a drone produces a brief expanding flash. **F10** hides the instruments. **T** ends training.
 
@@ -164,7 +168,7 @@ From Sen’s briefing choose **Advanced · Open conversation** for optional free
 
 ## Art direction
 
-These are concept images. The procedural bridge uses stylised crew and simplified materials. The conversation panel uses the left side of the illustrated science officer portrait. The three ships share a common design language with different proportions, engine geometry and mission equipment.
+These are concept images. The procedural bridge uses stylised crew and simplified materials. Dialogue uses the officer portrait sheets or a live bridge camera. The three ships share a common design language with different proportions, engine geometry and mission equipment.
 
 ![Bridge design](concepts/bridge.png)
 ![Science officer conversation](concepts/sen.png)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+var mouths=[]
 var heads=[]
 var hands=[]
 var eyes=[]
@@ -19,13 +20,16 @@ func officer(g,pos):
  var trim=ACCENTS[idx]
  var skin=SKIN[idx]
  var body=g.group(root,Vector3(0,1.02,0))
- profile(g,body,[[-.407,.201,-.16,.144],[-.24,.211,-.151,.131],[.058,.252,-.176,.148],[.173,.274,-.172,.142]],cloth)
- profile(g,body,[[.161,.275,-.173,.143],[.242,.288,-.166,.149],[.282,.233,-.141,.135],[.312,.122,-.116,.114]],trim)
- g.drum(body,.337,.126,.055,cloth,.89)
- g.ring(body,.361,.114,.005,g.GOLD)
- g.box(body,Vector3(0,-.018,-.165),Vector3(.009,.354,.009),trim)
- for pin in range(3):
-  g.oval(body,Vector3(.093+.021*pin,.218,-.153+.006*pin),Vector3.ONE*.017,g.GOLD)
+ var jacket=preload("res://art/duty_jacket.glb").instantiate()
+ body.add_child(jacket)
+ var mesh=jacket.get_child(0)
+ for slot in range(mesh.mesh.get_surface_count()):
+  var fabric=mesh.mesh.surface_get_material(slot).resource_name
+  if fabric in ["Department","Weave"]:
+   var cloth_mat=ShaderMaterial.new()
+   cloth_mat.shader=preload("res://tailoring.gdshader")
+   cloth_mat.set_shader_parameter("dye",trim if fabric=="Department" else cloth)
+   mesh.set_surface_override_material(slot,cloth_mat)
  g.drum(body,.418,.085,.179,skin)
  var head=g.group(body,Vector3(0,.6,-.035))
  heads.append(head)
@@ -73,7 +77,7 @@ func portrait(g,head,idx):
  var jaw=[.111,.118,.098,.124][idx]
  profile(g,head,[[-.183,.006,-.131,-.109],[-.173,.062,-.158,-.026],[-.122,jaw,-.168,.068],[-.064,.142,-.175,.135],[-.022,.155,-.178,.167],[.018,.152,-.165,.18],[.055,.15,-.177,.184],[.118,.143,-.153,.163],[.167,.106,-.112,.125],[.202,.005,-.014,.016]],skin)
  profile(g,head,[[-.062,.018,-.197,-.148],[-.05,.034,-.221,-.146],[-.033,.024,-.219,-.143],[.04,.015,-.172,-.134]],skin)
- g.oval(head,Vector3(0,-.099,-.168),Vector3(.099,.012,.014),skin.darkened(.42))
+ mouths.append(g.oval(head,Vector3(0,-.099,-.168),Vector3(.099,.012,.014),skin.darkened(.58)))
  g.oval(head,Vector3(0,-.107,-.165),Vector3(.078,.012,.015),skin.darkened(.19))
  profile(g,head,[[.088,.154,-.167,.192],[.139,.152,-.148,.188],[.19,.114,-.106,.151],[.222,.048,-.045,.079],[.227,0.,.018,.018]],hair)
  g.oval(head,Vector3(0,.039,.096),Vector3(.307,.33,.213),hair)
@@ -203,9 +207,12 @@ func tick(g,dt):
  for j in range(heads.size()):
   var h=heads[j]
   var facing=clampf(atan2(-c.x+g.crew[j].position.x,-c.z+g.crew[j].position.z),-1.05,1.05)
-  var focused=g.dialogue.visible and g.watch.speaker==[3,1,0,2][j]
+  var focused=g.conversation.speaker==[3,1,0,2][j]
+  var voice=g.conversation.speech if focused else 0.
+  if focused and g.conversation.screen.visible: facing=g.conversation.angle_for(h)
+  mouths[j].scale.y=.012+.024*voice
   h.rotation.y=lerp_angle(h.rotation.y,facing if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
-  h.rotation.x=-.14+.055*sin(1.4*t+j)
+  h.rotation.x=(.018 if focused else -.14)+.055*sin(1.4*t+j)+.046*voice
   h.position.y=.604+.008*sin(1.85*t+j)
   for k in range(2):
    eyes[j*2+k].scale.y=.08 if fmod(t+j*.72,3.8)<.115 else 1.
