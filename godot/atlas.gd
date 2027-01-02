@@ -17,7 +17,7 @@ var model
 var selected=3
 var current=2
 var yaw=.26
-var pitch=.48
+var pitch=-.34
 var scale_map=1.
 var route=[]
 var scans={}
@@ -194,14 +194,30 @@ func _draw():
   draw_line(point(nodes[a].xyz),point(nodes[b].xyz),TEAL,3.,true)
  var sol=point(SOL)
  draw_circle(sol,4,GOLD)
- label(sol.x+8,sol.y+18,"Sol",15,GOLD)
+ var taken=[Rect2(sol-Vector2(7,7),Vector2(14,14))]
+ for star in nodes: taken.append(Rect2(point(star.xyz)-Vector2(16,16),Vector2(32,32)))
  for i in range(nodes.size()):
   var p=point(nodes[i].xyz)
   var c=nodes[i].tint
   for r in range(18,6,-3): draw_circle(p,r,Color(c,.08))
   draw_circle(p,6,c)
   if i in [current,selected]: draw_arc(p,16,0,TAU,48,GOLD if i==current else TEAL,2.,true)
-  label(p.x+12,p.y-14,nodes[i].name,17,TEAL if i==selected else Color.WHITE)
+ for idx in range(nodes.size()+1):
+  var ref=idx==nodes.size()
+  var pos=sol if ref else point(nodes[idx].xyz)
+  var caption="Sol" if ref else nodes[idx].name
+  var w=ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+10.
+  var area=Rect2()
+  for k in range(24):
+   var dy=[-21,21,0,-46,46,-71,71,-96,96,-121,121,-146][k>>1]
+   var x=pos.x+18 if k%2==0 else pos.x-w-18
+   area=Rect2(x,pos.y+dy-12,w,24)
+   if area.position.x<14 or area.end.x>892 or area.position.y<98 or area.end.y>724: continue
+   if not taken.any(func(r): return r.intersects(area)): break
+  taken.append(area)
+  if area.get_center().distance_to(pos)>w*.5+30: draw_line(pos,area.get_center(),MUTED,1.)
+  draw_rect(area,Color("061422ee"))
+  label(area.position.x+5,area.position.y+18,caption,17,GOLD if ref else (TEAL if idx==selected else Color.WHITE))
  draw_rect(Rect2(903,40,486,666),Color("0c2336"))
  label(52,57,"M E R I D I A N     /     STELLAR NAVIGATION",19,TEAL)
  label(52,96,"Origin    •    "+nodes[current].name,22,GOLD)
