@@ -148,4 +148,4 @@ func follow(g,dt):
  var delta=g.crew[visitor].position-g.camera.position
  var target=atan2(-delta.x,-delta.z)
  g.yaw=lerp_angle(g.yaw,target,1.-exp(-dt*6.))
- g.pitch=lerpf(g.pitch,-.16,1.-exp(-dt*4.))
+ g.pitch=lerpf(g.pitch,.012,1.-exp(-dt*4.))

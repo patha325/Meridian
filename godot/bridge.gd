@@ -1148,6 +1148,11 @@ func check_briefings():
   for inbound in [false,true]:
    for step in range(230):
     interior.tick(self,.04)
+    if not inbound and walk.clock>1.:
+     camera.rotation=Vector3(pitch,yaw,0)
+     var crown=interior.heads[j].global_position+Vector3.UP*.2
+     var screen=camera.unproject_position(crown)/get_viewport().get_visible_rect().size
+     if screen.y<.16 or screen.x<.05 or screen.x>.95: return false
     if previous.distance_to(crew[j].position)>.09: return false
     previous=crew[j].position
     for k in range(2):
@@ -1290,7 +1295,7 @@ func capture():
    walk.clock={"standing":1.94,"walking":3.55,"reporting":walk.arrival}[shot]
    interior.tick(self,0.)
    if shot!="reporting":
-    camera.position=Vector3(-.72,1.51,.49)
+    camera.position=Vector3(-1.65,1.51,1.01)
     camera.look_at(crew[walk.visitor].position+Vector3.UP*1.04)
     yaw=camera.rotation.y
     pitch=camera.rotation.x
