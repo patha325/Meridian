@@ -137,7 +137,7 @@ func console(pos,side):
    var x=(key-6.5)*.135
    box(g,Vector3(x,1.134,.25+.13*row),Vector3(.112,.014,.078),ICE if (key+row)%5==0 else Color("406785"),true)
  chair(pos+Vector3(0,0,1.18))
- interior.officer(self,pos+Vector3(0,0,1.06))
+ interior.officer(self,pos+Vector3(0,0,1.06),g)
 
 func window_frame(side):
  var path=Curve3D.new()
@@ -1099,6 +1099,18 @@ func check_watch():
  return true
 
 func check_interior():
+ if interior.hands.size()!=8: return false
+ for step in range(120):
+  for rig in interior.hands:
+   interior.reach(rig,step*.1,rig.side,step>85,.1)
+   var start=rig.upper.position
+   var elbow=rig.lower.position
+   var wrist=rig.hand.position
+   if absf(start.distance_to(elbow)-.337)>.0001 or absf(wrist.distance_to(elbow)-.337)>.0001: return false
+   var tip=rig.console.to_local(rig.finger.to_global(Vector3(0,0,-.088)))
+   if absf(tip.z-.38)>.027 or tip.y<1.149 or tip.y>1.21 or absf(tip.x)>.95: return false
+ print("Bridge: eight articulated arms track angled consoles")
+
  for i in range(4):
   watch.talk(i)
   if not conversation.speaking or portrait.texture!=conversation.SPEAK: return false

@@ -13,9 +13,10 @@ const OFFICE=14.8
 const ACCENTS=[Color("c68a38"),Color("ba5141"),Color("167d92"),Color("496da5")]
 const SKIN=[Color("c49370"),Color("8b513a"),Color("b47a5c"),Color("9d6044")]
 
-func officer(g,pos):
+func officer(g,pos,console):
  var idx=g.crew.size()
  var root=g.group(g,pos)
+ root.rotation.y=console.rotation.y
  g.crew.append(root)
  var cloth=Color("17344c")
  var trim=ACCENTS[idx]
@@ -36,22 +37,62 @@ func officer(g,pos):
  heads.append(head)
  portrait(g,head,idx)
  for side in [-1,1]:
-  g.oval(body,Vector3(.294*side,.058,-.084),Vector3(.151,.49,.174),cloth).rotation.x=.47
-  g.oval(body,Vector3(.296*side,.20,-.009),Vector3(.155,.17,.176),trim)
-  var elbow=g.group(body,Vector3(.293*side,-.111,-.202))
-  hands.append(elbow)
-  g.oval(elbow,Vector3(0,0,-.226),Vector3(.124,.132,.55),cloth)
-  for n in range(2):
-   g.ring(elbow,0,.068,.011,g.GOLD).rotation.x=PI/2
-   elbow.get_child(-1).position.z=-.375-n*.045
-  g.oval(elbow,Vector3(0,.018,-.53),Vector3(.117,.067,.18),skin)
-  for finger in range(4):
-   g.oval(elbow,Vector3((finger-1.5)*.028,.01,-.619),Vector3(.027,.041,.105),skin)
+  make_arm(g,root,body,console,side,skin,cloth,trim)
   g.oval(root,Vector3(side*.16,.66,-.28),Vector3(.24,.23,.7),cloth)
   g.oval(root,Vector3(side*.16,.38,-.54),Vector3(.22,.61,.215),cloth)
   g.oval(root,Vector3(side*.16,.116,-.61),Vector3(.225,.17,.39),g.INK)
 
  matte(root)
+
+# The console has two rows of keys. Work in bridge coordinates so the
+# shoulders can turn independently of the console and keyboard.
+func make_arm(g,root,body,console,side,skin,cloth,trim):
+ var shoulder=g.group(body,Vector3(side*.276,.193,-.014))
+ var upper=g.group(root,Vector3.ZERO)
+ var lower=g.group(root,Vector3.ZERO)
+ var hand=g.group(root,Vector3.ZERO)
+ var finger=g.group(hand,Vector3(-side*.036,-.006,-.104))
+ var rig={"shoulder":shoulder,"upper":upper,"lower":lower,"hand":hand,"finger":finger,"console":console,"side":side,"attention":0.}
+ hands.append(rig)
+ g.oval(shoulder,Vector3.ZERO,Vector3(.171,.173,.181),trim)
+ g.drum(upper,.056,.084,.112,trim,.96)
+ g.drum(upper,.22,.081,.235,cloth,.78)
+ g.oval(lower,Vector3.ZERO,Vector3(.129,.13,.13),cloth)
+ g.drum(lower,.162,.065,.324,cloth,.74)
+ for n in range(2): g.ring(lower,.261+n*.036,.051,.005,g.GOLD)
+ g.oval(hand,Vector3(0,0,-.013),Vector3(.082,.069,.11),skin)
+ g.oval(hand,Vector3(0,0,-.067),Vector3(.111,.054,.126),skin)
+ g.oval(hand,Vector3(-side*.055,-.01,-.071),Vector3(.037,.042,.098),skin).rotation.y=side*.51
+ for i in range(1,4):
+  var length=[0.,.094,.083,.061][i]
+  g.oval(hand,Vector3(side*(i*.025-.036),-.013,-.092-length*.39),Vector3(.025,.027,length),skin).rotation.x=-.24
+ g.oval(finger,Vector3(0,0,-.04),Vector3(.026,.028,.096),skin)
+ reach(rig,0.,0.,false,1.)
+
+func reach(rig,time,phase,focused,dt):
+ rig.attention=move_toward(rig.attention,1. if focused else 0.,dt*3.)
+ var side=rig.side
+ var console=rig.console.transform
+ var seat=rig.hand.get_parent().transform
+ var relative=seat.affine_inverse()*console
+ var near_key=roundf((side*.23-relative.origin.x)/.135+.5)-.5
+ var travel=smoothstep(-.64,.64,sin(time*.79+phase))
+ var tap=pow(maxf(0.,cos(time*5.1+phase)),4.)*(1.-rig.attention)*smoothstep(.22,.48,absf(travel-.5))
+ var target=relative*Vector3((near_key+side*travel)*.135,1.211+.016*rig.attention-.009*tap,.556)
+ rig.hand.position=target
+ rig.finger.rotation.x=-.25-.29*tap
+ var start=rig.shoulder.get_parent().transform*rig.shoulder.position
+ # Two equal-length sleeve segments. The elbow pole points down and out.
+ var axis=(target-start).normalized()
+ var pole=Vector3(.46*side,-1.,.04).slide(axis).normalized()
+ var elbow=(target+start)*.5+pole*sqrt(maxf(0.,.337*.337-.25*target.distance_squared_to(start)))
+ pose_sleeve(rig.upper,start,elbow)
+ pose_sleeve(rig.lower,elbow,target)
+
+func pose_sleeve(node,start,end):
+ var y=(end-start).normalized()
+ var z=Vector3.RIGHT.cross(y).normalized()
+ node.transform=Transform3D(Basis(y.cross(z),y,z),start)
 
 const HEADS=[preload("res://art/park.glb"),preload("res://art/vale.glb"),preload("res://art/sen.glb"),preload("res://art/idris.glb")]
 var jaws=[]
@@ -61,6 +102,17 @@ var pupils=[]
 func portrait(g,head,idx):
  var face=HEADS[idx].instantiate()
  head.add_child(face)
+ for part in face.get_children():
+  if not part is MeshInstance3D: continue
+  for slot in part.mesh.get_surface_count():
+   var source=part.mesh.surface_get_material(slot)
+   var hair=source.resource_name.begins_with("Hair")
+   if not hair and not source.resource_name.begins_with("Complexion"): continue
+   var finish=ShaderMaterial.new()
+   finish.shader=preload("res://complexion.gdshader")
+   finish.set_shader_parameter("pigment",source.albedo_color)
+   finish.set_shader_parameter("hair",hair)
+   part.set_surface_override_material(slot,finish)
  jaws.append(face.get_node("Sculpt"))
  brows.append([face.get_node("BrowL"),face.get_node("BrowR")])
  var lip=SKIN[idx].lerp(Color("8e3938"),.6)
@@ -190,8 +242,15 @@ func tick(g,dt):
   var h=heads[j]
   var facing=clampf(atan2(-c.x+g.crew[j].position.x,-c.z+g.crew[j].position.z),-1.05,1.05)
   var focused=g.conversation.speaker==[3,1,0,2][j]
+  facing-=g.crew[j].rotation.y
   var voice=g.conversation.speech if focused else 0.
   if focused and g.conversation.screen.visible: facing=g.conversation.angle_for(h)
+  var torso=h.get_parent()
+  var attention=hands[j*2].attention
+  torso.rotation.y=attention*.30*facing
+  torso.rotation.x=-.035*(1.-attention)+.009*sin(t*1.85+j)
+  torso.position.y=1.02+.003*sin(t*1.85+j)
+  facing-=torso.rotation.y
   var rounded=g.conversation.rounded if focused else 0.
   var lift=g.conversation.lift if focused else 0.
   var brow=.0014*sin(t*1.73+j)+.005*lift
@@ -210,6 +269,4 @@ func tick(g,dt):
    eyes[j*2+k].scale.y=.048+.952*smoothstep(.018,.114,blink)
    var gaze=sin(floor(t*.86+j)*37.)*(.002 if focused else .004)
    pupils[j*2+k].position.x=lerpf(pupils[j*2+k].position.x,gaze,minf(1.,dt*16.))
-   var phase=t*(3.7+.3*j)+k*PI+j
-   hands[j*2+k].rotation.x=.45+.075*maxf(0.,sin(phase))+.018*sin(phase*3.)
-   hands[j*2+k].rotation.y=.11*sin(.4*phase)
+   reach(hands[j*2+k],t,j*1.41+k*PI,focused,dt)

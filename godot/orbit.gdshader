@@ -117,7 +117,13 @@ void sky(){
    float field=clouds(weather+vec2(a,-terrain)*1.6);
    float cover=smoothstep(.49,.69,field+.076*sin(dot(n,tilt)*27.+a*8.));
    float vapor=cover*(.69+.38*noise2(weather*14.));
-   surface=mix(surface*(1.-.24*cover),vec3(.96,.98,1.),vapor);
+   // Project a short shadow away from the star as the sun drops.
+   vec3 tangent=sunward-n*lighting;
+   vec3 offset=tangent*cos(spin)+cross(tilt,tangent)*sin(spin)+tilt*dot(tilt,tangent)*(1.-cos(spin));
+   vec2 shift=vec2(offset.x+.47*offset.z,offset.y+.28*offset.z)*.042/max(.25,lighting);
+   float shadow=clouds(weather+shift+vec2(a,-terrain)*1.6);
+   float shade=smoothstep(.48,.68,shadow+.076*sin(dot(n,tilt)*27.+a*8.));
+   surface=mix(surface*(1.-.36*shade),vec3(.96,.98,1.),min(vapor,1.));
    if(ocean){
     float cities=step(.921,hash(floor(q*315.)))*land*smoothstep(.52,.68,terrain)*(1.-cover);
     surface+=vec3(1.,.62,.21)*cities*4.*(1.-smoothstep(-.23,-.02,lighting));
@@ -126,6 +132,10 @@ void sky(){
   float day=smoothstep(-.115,.86,lighting);
   c=surface*(.055+.97*sqrt(day))*mix(primary,vec3(1.),.54);
   float horizon=1.-clamp(dot(n,-d),0.,1.);
+  if(ocean){
+   float haze=smoothstep(-.16,.5,lighting)*(.038+.47*horizon*horizon);
+   c=mix(c,scatter*.79,haze);
+  }
   c+=scatter*(rim+.19*horizon*horizon)*(.042+.95*smoothstep(-.25,.78,lighting));
   c+=vec3(.68,.24,.085)*exp(-abs(lighting)*17.)*(.09+.39*rim);
  }

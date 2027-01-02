@@ -93,7 +93,7 @@ func refresh(g):
  feed.render_target_update_mode=SubViewport.UPDATE_ALWAYS if screen.visible else SubViewport.UPDATE_DISABLED
  if screen.visible:
   var h=g.interior.heads[STATIONS[speaker]]
-  h.rotation.y=angle_for(h)
+  h.rotation.y=angle_for(h)-h.get_parent().rotation.y
   frame(h)
  pose(g,speaking)
 
@@ -101,8 +101,8 @@ func angle_for(h):
  return .53*signf(h.global_position.x)
 
 func frame(h):
- var turn=angle_for(h)
- var anchor=h.get_parent().global_position+Vector3(0,.60,-.035)
+ var turn=angle_for(h)+h.get_parent().get_parent().rotation.y
+ var anchor=h.global_position
  var radius=.86+.018*sin(elapsed*.67)
  lens.global_position=anchor+Vector3(-sin(turn)*radius,.047+.009*sin(elapsed*.92),-cos(turn)*radius)
  lens.look_at(anchor-Vector3.UP*.115)
