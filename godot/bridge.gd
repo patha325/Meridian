@@ -126,6 +126,7 @@ func chair(pos:Vector3):
  var seat=preload("res://art/command_seat.glb").instantiate()
  add_child(seat)
  seat.position=pos
+ return seat
 
 func console(pos,side):
  var g=group(self,pos)
@@ -139,8 +140,8 @@ func console(pos,side):
   for key in range(14):
    var x=(key-6.5)*.135
    box(g,Vector3(x,1.134,.25+.13*row),Vector3(.112,.014,.078),ICE if (key+row)%5==0 else Color("406785"),true)
- chair(pos+Vector3(0,0,1.18))
- interior.officer(self,pos+Vector3(0,0,1.06),g)
+ var seat=chair(pos+Vector3(0,0,1.18))
+ interior.officer(self,pos+Vector3(0,0,1.06),g,seat)
 
 func window_frame(side):
  var path=Curve3D.new()
@@ -678,7 +679,9 @@ func _unhandled_input(e):
      if helm: record_signal()
    return
   if e.keycode==KEY_E:
-   if station=="Science": briefing()
+   if interior.walk.ready():
+    watch.talk(conversation.STATIONS.find(interior.walk.visitor))
+   elif station=="Science": briefing()
    elif station in ["Tactical","Helm","Operations"]: watch.talk({"Tactical":1,"Operations":2,"Helm":3}[station])
    elif station=="Chair": command()
   if e.keycode==KEY_R and ending!="": get_tree().reload_current_scene()
@@ -699,6 +702,7 @@ func _unhandled_input(e):
    elevation=clamp(elevation+e.relative.y*.004,-1.47,1.47)
    position_orbit()
    return
+  if e.relative.length()>1.: interior.walk.tracking=false
   yaw-=e.relative.x*.002
   pitch=clamp(pitch-e.relative.y*.002,-1.15,1.15)
 
@@ -759,8 +763,8 @@ func _process(dt):
   p.x=clamp(p.x,-6.4,6.4)
   p.z=clamp(p.z,-4.35,10.15)
   var free=p.length_squared()<54 and Vector2(p.x,p.z-1.7).length()>.78
-  for seat in crew:
-   if abs(p.x-seat.position.x)<1.38 and abs(p.z-seat.position.z+.5)<1.27: free=false
+  for seat in interior.walk.homes:
+   if abs(p.x-seat.origin.x)<1.38 and abs(p.z-seat.origin.z+.5)<1.27: free=false
   if p.z>7.0: free=absf(p.x)<1.02 and (absf(p.z-8.3)>.36 or interior.open>.91)
   if free:
    camera.position=p
@@ -776,9 +780,13 @@ func _process(dt):
  if not seated and Vector2(at.x-2.52,at.z+1.74).length()<2.6: station="Science"
  if not seated:
   for i in [0,1,3]:
-   var pos=crew[i].position
+   var pos=interior.walk.homes[i].origin
    if Vector2(at.x-pos.x,at.z-pos.z).length()<2.45: station=["Helm","Tactical","Science","Operations"][i]
  title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")+"     /     "+objective()
+ if interior.walk.visitor>=0:
+  var guest=watch.NAMES[conversation.STATIONS.find(interior.walk.visitor)]
+  prompt.text=guest+"     /     "+("E   SPEAK     •     E THEN 4   DISMISS" if interior.walk.ready() else ("RETURNING TO STATION" if interior.walk.returning else "APPROACHING COMMAND"))
+  return
  if station in ["Science","Tactical","Operations","Helm"]:
   prompt.text="E   "+station.to_upper()+"    •    O   CREW    •    K   READY ROOM"
   return
@@ -1125,7 +1133,54 @@ func check_watch():
  print("Watch: conference, checkpoint and bridge orders passed")
  return true
 
+func check_briefings():
+ var walk=interior.walk
+ var saved=camera.transform
+ var angles=Vector2(yaw,pitch)
+ var was_seated=seated
+ for i in range(4):
+  press_key(KEY_O)
+  choose(i)
+  choose(3)
+  var j=conversation.STATIONS[i]
+  if walk.visitor!=j or not seated or dialogue.visible: return false
+  var previous=crew[j].position
+  for inbound in [false,true]:
+   for step in range(230):
+    interior.tick(self,.04)
+    if previous.distance_to(crew[j].position)>.09: return false
+    previous=crew[j].position
+    for k in range(2):
+     var leg=walk.legs[j*2+k]
+     if leg[2].position.y<.117: return false
+     for segment in range(2):
+      if absf(leg[segment].position.distance_to(leg[segment+1].position)-walk.BONE)>.001: return false
+     var arm=interior.hands[j*2+k]
+     if absf(arm.lower.position.distance_to(arm.hand.position)-.337)>.001: return false
+   if not inbound:
+    if not walk.ready() or not crew[j].position.is_equal_approx(walk.path[2]): return false
+    press_key(KEY_E)
+    if conversation.speaker!=i or choice_list.size()!=4: return false
+    choose(3)
+    if not walk.returning: return false
+  if walk.visitor!=-1 or not crew[j].transform.is_equal_approx(walk.homes[j]): return false
+  if not walk.chairs[j][0].transform.is_equal_approx(walk.chairs[j][1]): return false
+ watch.talk(0)
+ choose(3)
+ interior.tick(self,2.4)
+ press_key(KEY_V)
+ interior.tick(self,.04)
+ if walk.visitor!=-1: return false
+ press_key(KEY_V)
+ seated=was_seated
+ camera.transform=saved
+ yaw=angles.x
+ pitch=angles.y
+ print("Briefings: four officer round trips and interrupted walk passed")
+ return true
+
 func check_interior():
+ if not check_briefings(): return false
  if interior.hands.size()!=8: return false
  for step in range(120):
   for rig in interior.hands:
@@ -1216,7 +1271,7 @@ func check_story():
 var freeze_transit=false
 
 func capture():
- for shot in ["bridge","engineering","sickbay","lounge","officer","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","cruiser","escort","survey","ventral","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
+ for shot in ["bridge","engineering","sickbay","lounge","officer","standing","walking","reporting","passage","office","staff","command","dispatch","science","listening","vale","idris","park","camera","vale_live","idris_live","park_live","exterior","cruiser","escort","survey","ventral","hangar","fleet","helm","mayday","approach","atlas","astrometry","warp","harbour","vista","routes","iris","cygnus","drill","impact","channel"]:
   if shot in ["engineering","sickbay","lounge"]:
    press_key(KEY_F4)
    choose(["","engineering","sickbay","lounge"].find(shot))
@@ -1225,7 +1280,27 @@ func capture():
    camera.position=Vector3(1.48,1.76,-2.36)
    yaw=-2.09
    pitch=-.17
+  if shot in ["standing","walking","reporting"]:
+   var walk=interior.walk
+   if shot=="standing":
+    watch.talk(0)
+    choose(3)
+    walk.hold=true
+    walk.tracking=false
+   walk.clock={"standing":1.94,"walking":3.55,"reporting":walk.arrival}[shot]
+   interior.tick(self,0.)
+   if shot!="reporting":
+    camera.position=Vector3(-.72,1.51,.49)
+    camera.look_at(crew[walk.visitor].position+Vector3.UP*1.04)
+    yaw=camera.rotation.y
+    pitch=camera.rotation.x
+   else:
+    camera.position=Vector3(0,1.66,1.28)
+    yaw=-.35
+    pitch=-.12
   if shot=="passage":
+   interior.walk.reset(self)
+   seated=false
    pitch=0.
    camera.position=Vector3(0,1.82,5.94)
    yaw=PI

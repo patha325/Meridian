@@ -60,6 +60,7 @@ jobs:
         run: |
           /tmp/godot --headless --import
           timeout 45 /tmp/godot --headless -- --test | tee /tmp/story.log
+          grep -q 'four officer round trips' /tmp/story.log
           grep -q 'nine camera views passed' /tmp/story.log
           grep -q 'range gates and bridge return passed' /tmp/story.log
           grep -q 'victory, defeat and restore passed' /tmp/story.log
@@ -86,6 +87,7 @@ jobs:
           timeout 450 xvfb-run -a /tmp/godot --audio-driver Dummy -- --capture 2>&1 | tee /tmp/render.log
           test -s ../cruiser.png && test -s ../escort.png && test -s ../survey.png && test -s ../ventral.png
           test -s ../vale_live.png && test -s ../idris_live.png && test -s ../park_live.png
+          test -s ../walking.png && test -s ../standing.png && test -s ../reporting.png
           test -s ../camera.png && test -s ../listening.png && test -s ../hangar.png
           test -s ../vale.png && test -s ../idris.png && test -s ../park.png && test -s ../impact.png
           test -s ../warp.png && test -s ../vista.png
@@ -103,6 +105,9 @@ jobs:
             vale.png
             idris.png
             park.png
+            standing.png
+            walking.png
+            reporting.png
             camera.png
             vale_live.png
             idris_live.png
@@ -146,7 +151,7 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.9.14-preview-Windows
+          name: Meridian-0.9.15-preview-Windows
           path: |
             build/
             dialogue/*.py

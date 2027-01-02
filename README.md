@@ -1,10 +1,16 @@
 # Meridian · First Light
 
-**0.9.14 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.15 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Briefings at the command chair
+
+On the bridge, press **O**, choose **1–4** (Sen, Vale, Idris or Park) and select **4** to take the chair and summon that officer. The camera follows the walk until you move the mouse. Press **E** when the officer arrives to hear their current report, then **4** to send them back. **Esc** closes the report while the officer waits. Use **F2** during the report for the live close-up.
+
+One officer visits at a time. The procedural rig uses a swivelling seat, two fixed-length leg segments, alternating foot lift and opposing arm swing. Routes use the open bridge aisles. Leaving the chair or bridge or restoring a checkpoint resets the visit. The visit is cosmetic and does not change assignments, mission progress or trust.
 
 ## Fleet inspection
 
@@ -14,7 +20,7 @@ Meridian has swept shoulders framing the launch bay. Kestrel carries a short arm
 
 ## At the controls
 
-The four bridge officers reach for keys on their own angled consoles. During a conversation they pause typing, turn their shoulders and settle back to work afterwards. Each arm uses a two-segment solver with an outward elbow bend. The seated legs remain static. The live camera shows the new cheek and eye shading and hair finish. In orbit, look for alternating cabin lights around the saucer and cloud shadows near the day-night boundary.
+The four bridge officers reach for keys on their own angled consoles. During a conversation they pause typing, turn their shoulders and settle back to work afterwards. Each arm uses a two-segment solver with an outward elbow bend. The live camera shows the new cheek and eye shading and hair finish. In orbit, look for alternating cabin lights around the saucer and cloud shadows near the day-night boundary.
 
 ## Faces of the watch
 

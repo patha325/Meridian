@@ -1,5 +1,6 @@
 extends RefCounted
 
+var walk=preload("res://briefing_walk.gd").new()
 var lips=[]
 var mouths=[]
 var heads=[]
@@ -13,7 +14,7 @@ const OFFICE=14.8
 const ACCENTS=[Color("c68a38"),Color("ba5141"),Color("167d92"),Color("496da5")]
 const SKIN=[Color("c49370"),Color("8b513a"),Color("b47a5c"),Color("9d6044")]
 
-func officer(g,pos,console):
+func officer(g,pos,console,chair):
  var idx=g.crew.size()
  var root=g.group(g,pos)
  root.rotation.y=console.rotation.y
@@ -38,10 +39,8 @@ func officer(g,pos,console):
  portrait(g,head,idx)
  for side in [-1,1]:
   make_arm(g,root,body,console,side,skin,cloth,trim)
-  g.oval(root,Vector3(side*.16,.66,-.28),Vector3(.24,.23,.7),cloth)
-  g.oval(root,Vector3(side*.16,.38,-.54),Vector3(.22,.61,.215),cloth)
-  g.oval(root,Vector3(side*.16,.116,-.61),Vector3(.225,.17,.39),g.INK)
-
+ walk.fit(g,root,chair,cloth)
+ walk.lower_body(self,idx,Vector4.ZERO)
  matte(root)
 
 # The console has two rows of keys. Work in bridge coordinates so the
@@ -69,7 +68,7 @@ func make_arm(g,root,body,console,side,skin,cloth,trim):
  g.oval(finger,Vector3(0,0,-.04),Vector3(.026,.028,.096),skin)
  reach(rig,0.,0.,false,1.)
 
-func reach(rig,time,phase,focused,dt):
+func reach(rig,time,phase,focused,dt,pose=Vector4.ZERO):
  rig.attention=move_toward(rig.attention,1. if focused else 0.,dt*3.)
  var side=rig.side
  var console=rig.console.transform
@@ -79,12 +78,16 @@ func reach(rig,time,phase,focused,dt):
  var travel=smoothstep(-.64,.64,sin(time*.79+phase))
  var tap=pow(maxf(0.,cos(time*5.1+phase)),4.)*(1.-rig.attention)*smoothstep(.22,.48,absf(travel-.5))
  var target=relative*Vector3((near_key+side*travel)*.135,1.211+.016*rig.attention-.009*tap,.556)
+ var start=rig.shoulder.get_parent().transform*rig.shoulder.position
+ var swing=side*.19*pose.w*cos(pose.z)
+ var rest=Vector3(side*.336,start.y-lerpf(.18,.625,pose.y),lerpf(-.288,-.067,pose.y)+swing)
+ target=target.lerp(rest,pose.x)
+ rig.hand.rotation.x=-1.38*pose.y
  rig.hand.position=target
  rig.finger.rotation.x=-.25-.29*tap
- var start=rig.shoulder.get_parent().transform*rig.shoulder.position
  # Two equal-length sleeve segments. The elbow pole points down and out.
  var axis=(target-start).normalized()
- var pole=Vector3(.46*side,-1.,.04).slide(axis).normalized()
+ var pole=Vector3(.46*side,-1.,.04+pose.y).slide(axis).normalized()
  var elbow=(target+start)*.5+pole*sqrt(maxf(0.,.337*.337-.25*target.distance_squared_to(start)))
  pose_sleeve(rig.upper,start,elbow)
  pose_sleeve(rig.lower,elbow,target)
@@ -241,18 +244,23 @@ func tick(g,dt):
  open=move_toward(open,1. if near else 0.,dt*2.4)
  if previous==0 and open>0: g.sound.cue("door")
  for j in range(2): doors[j].position.x=(2*j-1)*(.65+1.32*smoothstep(0.,1.,open))
+ walk.advance(g,dt)
  for j in range(heads.size()):
+  var pose=walk.sample_pose(g,j) if walk.visitor==j else Vector4.ZERO
+  var rise=walk.lower_body(self,j,pose)
   var h=heads[j]
   var facing=clampf(atan2(-c.x+g.crew[j].position.x,-c.z+g.crew[j].position.z),-1.05,1.05)
   var focused=g.conversation.speaker==[3,1,0,2][j]
-  facing-=g.crew[j].rotation.y
+  facing=0. if pose.x>0. else facing-g.crew[j].rotation.y
   var voice=g.conversation.speech if focused else 0.
   if focused and g.conversation.screen.visible: facing=g.conversation.angle_for(h)
   var torso=h.get_parent()
   var attention=hands[j*2].attention
   torso.rotation.y=attention*.30*facing
   torso.rotation.x=-.035*(1.-attention)+.009*sin(t*1.85+j)
-  torso.position.y=1.02+.003*sin(t*1.85+j)
+  torso.rotation.x-=.21*sin(pose.y*PI)
+  torso.rotation.z=.034*pose.w*sin(pose.z)
+  torso.position.y=1.02+rise+.003*sin(t*1.85+j)
   facing-=torso.rotation.y
   var rounded=g.conversation.rounded if focused else 0.
   var lift=g.conversation.lift if focused else 0.
@@ -263,7 +271,7 @@ func tick(g,dt):
   lips[j].position.y=-.094-.012*voice
   lips[j].scale.x=.077-.028*rounded
   h.rotation.y=lerp_angle(h.rotation.y,facing+.032*sin(t*1.43) if focused else .22*sin(.74*t+j*2),minf(1.,4.*dt))
-  h.rotation.x=(.018 if focused else -.14)+.036*sin(1.4*t+j)+.025*voice
+  h.rotation.x=(.018 if focused else -.14*(1.-pose.y)-.18*pose.y*(1.-pose.w))+.036*sin(1.4*t+j)+.025*voice
   h.rotation.z=.034*sin(t*.87+j)+lift*.028
   h.position.y=.604+.005*sin(1.85*t+j)
   var blink=absf(fmod(t+j*.72,3.54+j*.21)-.17)
@@ -272,4 +280,5 @@ func tick(g,dt):
    eyes[j*2+k].scale.y=.048+.952*smoothstep(.018,.114,blink)
    var gaze=sin(floor(t*.86+j)*37.)*(.002 if focused else .004)
    pupils[j*2+k].position.x=lerpf(pupils[j*2+k].position.x,gaze,minf(1.,dt*16.))
-   reach(hands[j*2+k],t,j*1.41+k*PI,focused,dt)
+   reach(hands[j*2+k],t,j*1.41+k*PI,focused,dt,pose)
+ walk.follow(g,dt)

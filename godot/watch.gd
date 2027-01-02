@@ -129,6 +129,12 @@ func talk(i):
  if i==3: items.append(["Plot return to Nacre","plot"])
  items.append(["Open local conversation","crew_chat"])
  items.append(["Other officers","staff"])
+ var walk=game.interior.walk
+ if not entered and not game.decks.current and not game.outside and not active:
+  if walk.visitor<0:
+   items.append(["Take the chair and call officer over","crew_call"])
+  elif walk.ready() and walk.visitor==game.conversation.STATIONS[i]:
+   items.append(["Return to your station","crew_return"])
  game.page(NAMES[i].to_upper(),report(i),items,i)
  game.options.get_child(-1).text=ROLES[i].to_upper()+"     /     TRUST   "+str(game.trust if i==0 else standing[i-1])
 
@@ -146,6 +152,17 @@ func act(action):
   game.tactics.order=1 if wedge else 2
   conference()
  elif action=="staff": roster()
+ elif action=="crew_call":
+  game.close_page()
+  game.seated=true
+  game.camera.position=Vector3(0,1.66,1.28)
+  game.pitch=-.13
+  game.yaw=0.
+  game.camera.rotation=Vector3(game.pitch,0,0)
+  game.interior.walk.call_officer(game.conversation.STATIONS[speaker])
+ elif action=="crew_return":
+  game.close_page()
+  game.interior.walk.dismiss()
  elif action=="crew_chat": game.advanced(speaker)
  elif action=="crew_dispatch":
   if entered: toggle_room()

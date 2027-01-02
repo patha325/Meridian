@@ -83,6 +83,7 @@ func resume(g,path=PATH):
  if backup: data=read(g,path+".bak")
  if data.is_empty(): return false
  g.close_page()
+ g.interior.walk.reset(g)
  g.chat.history.clear()
  g.chat.last_reply="Campaign restored. Ask about the current assignment."
  g.seated=false
