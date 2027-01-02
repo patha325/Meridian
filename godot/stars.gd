@@ -15,6 +15,7 @@ const WORLDS=[
 ]
 const AU_M=149597870700.0
 const MU_SUN=1.3271244e20
+var local=2
 var seconds=0.
 var surveyed=[false,false,false]
 
@@ -49,7 +50,7 @@ func state(i,j,offset_days=0.):
  return {"xy":xy,"r":r,"days":days,"flux":luminosity(i)/(r*r)}
 
 func facts(i):
- var j=STARS[i].home
+ var j=local
  var s=state(i,j)
  var info=" %s is a simulated %s system. Local orbit at %s, %.3f AU, %.3f times Earth irradiance."%[STARS[i].name,STARS[i].class,WORLDS[i][j][0],s.r,s.flux]
  if surveyed[i]: info+=" The captain identified the orbit closest to Earth reference flux at its semi-major axis."
@@ -69,3 +70,8 @@ func validate():
    for k in range(2):
     if absf(s.xy[k]-again.xy[k])>1.e-10: return false
  return true
+
+func separation(i,a,b):
+ var start=state(i,a).xy
+ var end=state(i,b).xy
+ return sqrt(pow(start[0]-end[0],2)+pow(start[1]-end[1],2))

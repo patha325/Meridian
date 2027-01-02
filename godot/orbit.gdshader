@@ -19,34 +19,84 @@ float clouds(vec2 p){
  }
  return s;
 }
+uniform vec3 planet;
+uniform vec3 moon;
+uniform vec3 sunward;
+uniform vec3 primary;
+uniform vec3 albedo;
+uniform float spin;
+uniform float sun_radius;
+uniform float companion_phase;
+uniform float transit;
+uniform bool flight;
+uniform bool giant;
+
+float sphere_hit(vec3 d,vec3 p,float r){
+ float z=dot(d,p);
+ vec3 closest=p-z*d;
+ float h=r*r-dot(closest,closest);
+ if(h<=0.0||z<0.) return 1e5;
+ return z-sqrt(h);
+}
+vec3 sparkle(vec3 d,vec3 dir,vec3 tint,float r){
+ float dist=length(d-dir);
+ return tint*(1.9*(1.-smoothstep(r,r+.0018,dist))+.22*exp(-dist*26.)+.6*exp(-dist*150.));
+}
 void sky(){
  vec3 d=EYEDIR;
- if(system_id==0){ d=vec3(d.x,d.y,-d.z); }
- if(system_id==1){ d=vec3(-d.x,d.y,-d.z); }
- // Sample a fixed sky in all flight directions. Project the planet only
- // once, with the stereographic pole behind the viewer at bridge start.
+ if(!flight){d.xz=-d.xz;}
  vec3 cell=floor(d*480.);
  float s=hash(cell.xy+cell.z*vec2(17.,31.));
  vec3 c=vec3(.003,.011,.029)+vec3(.005,.033,.052)*noise2((d.xy+d.z*.5)*7.)+step(.998,s)*vec3(.65);
- if(d.z<.8){
- vec2 p=2.*d.xy/(1.-d.z);
- vec2 m=(p-vec2(.445,.132))/.043;
- if(length(m)<1.){
-  float lit=dot(vec3(m,sqrt(1.-dot(m,m))),normalize(vec3(-.84,.5,-.4)));
-  c=vec3(.009,.02,.036)+vec3(.73,.85,.98)*max(lit,0.)*(.65+.35*noise2(m*19.));
+ c+=sparkle(d,sunward,primary,sun_radius);
+ if(system_id==0){
+  vec3 binary=normalize(vec3(.44*cos(companion_phase),.31,1.+.44*sin(companion_phase)));
+  c+=sparkle(d,binary,vec3(1.,.57,.28),.002);
  }
- vec2 v=p-vec2(-.28,-2.3);
- float h=length(v)-2.36;
- if(h<0.){
-  vec2 q=vec2(p.x*5.+TIME*.008,sqrt(-h)*9.);
-  float a=clouds(q),b=clouds(q*3.1+vec2(3.*a,a));
-  c=mix(vec3(.005,.048,.12),vec3(.018,.45,.53),smoothstep(.26,.67,a));
-  c=mix(c,vec3(.85,.96,1.),smoothstep(.53,.73,b+.07*sin(q.y+6.*a)));
-  c*=clamp(.84-.57*p.x,.14,1.);
+ float t=sphere_hit(d,planet,1.);
+ float m=sphere_hit(d,moon,giant?.094:.23);
+ vec3 tilt=normalize(vec3(.31,1.,-.28));
+ float limb=length(cross(d,planet))-1.;
+ if(dot(d,planet)>0.) c+=mix(albedo,vec3(.7,.92,1.),.43)*.45*exp(-abs(limb)*72.);
+ if(t<1e4){
+  vec3 n=normalize(d*t-planet);
+  float lighting=dot(n,sunward);
+  float rim=pow(1.-max(0.,dot(n,-d)),3.);
+  vec3 u=n*cos(spin)+cross(tilt,n)*sin(spin)+tilt*dot(tilt,n)*(1.-cos(spin));
+  vec2 q=vec2(u.x+.47*u.z,u.y+.28*u.z);
+  float a=clouds(q*4.);
+  vec3 surface;
+  if(giant){
+   float lat=dot(n,tilt);
+   float band=sin(72.*lat+5.*a)+.43*sin(183.*lat+8.*a);
+   surface=mix(albedo*.37,vec3(.98,.89,.73),smoothstep(-1.35,1.4,band));
+   surface*=.74+.4*a;
+  }else{
+   float b=clouds(q*15.+a*2.);
+   surface=albedo*(.48+.92*a);
+   surface=mix(surface,vec3(.87,.94,.98),smoothstep(.46,.69,b+.15*sin(a*12.)));
+  }
+  c=surface*(.045+.97*smoothstep(-.09,.92,lighting))*primary;
+  c+=mix(albedo,vec3(.66,.88,1.),.52)*rim*(.25+.8*max(0.,lighting));
  }
- c+=vec3(.21,.76,1.)*exp(-abs(h)*73.)+vec3(.045,.15,.23)*exp(-abs(h)*20.);
+ if(m<t && m<1e4){
+  vec3 n=normalize(m*d-moon);
+  c=vec3(.78,.74,.66)*(.05+.9*max(0.,dot(n,sunward)))*(.4+clouds(n.xy*9.));
  }
- if(system_id==1){ c=c.bgr*vec3(1.,.86,.66); }
- if(system_id==0){ c=vec3(c.r*.91+c.b*.26,c.g*.79,c.b*1.1); }
+ if(giant && abs(dot(d,tilt))>.0001){
+  float k=dot(planet,tilt)/dot(d,tilt);
+  float r=length(d*k-planet);
+  if(k>0. && k<min(t,m) && r>1.24 && r<2.08 && abs(r-1.72)>.034){
+   float shadow=sphere_hit(sunward,planet-d*k,1.)<1e4?.2:1.;
+   float dust=.51+.19*sin(153.*r)+.13*sin(54.*r)+.1*sin(321.*r);
+   c=mix(c,vec3(.88,.77,.61)*shadow,dust);
+  }
+ }
+ if(transit>0.){
+  float a=atan(d.y,d.x);
+  float ray=hash(vec2(floor(a*360.),7.));
+  float pulse=fract(ray*17.+length(d.xy)*1.6-transit*2.);
+  c=mix(c,vec3(.012,.065,.16)+vec3(.28,.65,.95)*pow(pulse,9.)*step(.76,ray),smoothstep(0.,.42,transit));
+ }
  COLOR=c;
 }

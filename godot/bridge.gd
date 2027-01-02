@@ -33,6 +33,7 @@ const Hull=preload("res://ship.gd")
 var fleet=[]
 var ship
 var helm=false
+var nav=preload("res://navigation.gd").new()
 var stars=preload("res://stars.gd").new()
 var chart=preload("res://chart.gd").new()
 var sunlight=DirectionalLight3D.new()
@@ -291,7 +292,7 @@ func interface_setup():
 
 func set_starlight():
  var i=sector.current
- var body=stars.state(i,stars.STARS[i].home)
+ var body=stars.state(i,stars.local)
  sunlight.light_color=Color.WHITE.lerp(stars.STARS[i].tint,.42)
  sunlight.light_energy=clampf(pow(body.flux,.25),.56,1.3)
 
@@ -349,7 +350,9 @@ func command():
  camera.position=Vector3(0,1.66,1.28)
  yaw=0
  pitch=0
- if sector.current!=2 and not ending:
+ if sector.current==2 and not nav.at_port(self) and not ending:
+  page("FIRST LIGHT","Return to Nacre orbit to resume first contact.",[["Return to Nacre orbit","return_orbit"],["Leave the chair","stand"]])
+ elif sector.current!=2 and not ending:
   page("FIRST LIGHT","The signal is still at Nacre. We can return now or continue the supply run.",[["Return squadron to Nacre",2],["Leave the chair","stand"]])
  elif ending!="":
   page("CAPTAIN’S LOG",ending,[["Replay First Light","reset"],["Leave the chair","stand"]])
@@ -368,6 +371,9 @@ func choose(i):
   sector.jump(self,action)
   return
  match action:
+  "return_orbit":
+   close_page()
+   nav.depart(self,stars.STARS[sector.current].home)
   "reset": get_tree().reload_current_scene()
   "stand":
    seated=false
@@ -436,17 +442,21 @@ func _ready():
  hud.add_child(chart)
  chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  chart.hide()
- set_starlight()
+ nav.reset(self,stars.local)
+ nav.render(self)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  if "--test-chat" in OS.get_cmdline_user_args(): test_chat()
  if "--test" in OS.get_cmdline_user_args(): check_story()
  if "--capture" in OS.get_cmdline_user_args(): capture()
 
 func _unhandled_input(e):
+ if nav.destination>=0: return
  if chart.visible:
   if e is InputEventKey and e.pressed:
    if e.keycode in [KEY_ESCAPE,KEY_I]:
     if not e.echo: chart.hide()
+   elif e.keycode==KEY_SPACE:
+    if chart.offset==0. and not e.echo: nav.depart(self,chart.selected)
    else: chart.handle(e.keycode)
   return
  if e is InputEventKey and e.pressed and not e.echo:
@@ -464,8 +474,11 @@ func _unhandled_input(e):
   if e.keycode==KEY_M and not tactics.active:
    routes()
    return
+  if e.keycode==KEY_U and not tactics.active:
+   nav.depart(self,stars.STARS[sector.current].home)
+   return
   if outside and helm:
-   if not tactics.active:
+   if not tactics.active and nav.at_port(self):
     match e.keycode:
      KEY_N: sector.hail(ship)
      KEY_P:
@@ -506,6 +519,7 @@ func _unhandled_input(e):
     if sector.received.min()>0: log_text+=" All three ports are operational."
    if stars.surveyed.has(true):
     log_text+="\n\nStellar surveys    /    %d of 3 filed"%stars.surveyed.count(true)
+   log_text+="\n\nOrbits visited    /    %d of 15"%(nav.visited[0].size()+nav.visited[1].size()+nav.visited[2].size())
    page("MISSION LOG",log_text,[["Return","dismiss"]])
    return
   if e.keycode==KEY_V:
@@ -517,7 +531,7 @@ func _unhandled_input(e):
     KEY_1,KEY_2,KEY_3: select_ship(e.keycode-KEY_1)
     KEY_H: set_helm(not helm)
     KEY_F:
-     if helm and sector.current==2 and ship.position.distance_to(buoy.position)>1.:
+     if helm and nav.at_port(self) and sector.current==2 and ship.position.distance_to(buoy.position)>1.:
       sector.inbound=false
       var aim=ship.position.direction_to(buoy.position)
       ship.basis=Basis.looking_at(aim,Vector3.RIGHT if absf(aim.y)>.99 else Vector3.UP,true)
@@ -550,6 +564,12 @@ func _process(dt):
  stars.seconds+=dt
  elapsed+=dt
  sector.advance(dt)
+ if nav.destination>=0:
+  nav.progress(self,dt)
+  nav.render(self)
+  return
+ nav.rebase(self)
+ nav.render(self)
  sector.display(self)
  for i in range(crew.size()):
   crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
@@ -748,8 +768,37 @@ func check_astronomy():
  print("Astrometry: orbital closure, survey and isolated forecast passed")
  return true
 
+func check_navigation():
+ press_key(KEY_I)
+ for k in range(4): press_key(KEY_RIGHT)
+ press_key(KEY_UP)
+ press_key(KEY_SPACE)
+ if nav.destination>=0 or not chart.visible: return false
+ press_key(KEY_HOME)
+ press_key(KEY_SPACE)
+ if nav.destination!=4 or sector.roots[2].visible or nav.distance_au<3.: return false
+ _process(10.)
+ if stars.local!=4 or not helm or buoy.visible or sector.panel.visible: return false
+ press_key(KEY_L)
+ press_key(KEY_E)
+ press_key(KEY_P)
+ if sector.cargo!=-1 or sample or sector.inbound: return false
+ press_key(KEY_U)
+ _process(10.)
+ if not nav.at_port(self) or not buoy.visible: return false
+ ship.position=Vector3(2500,40,120)
+ var relative=buoy.position-ship.position
+ var berth=sector.BERTH-ship.position
+ nav.rebase(self)
+ if ship.position!=Vector3.ZERO or buoy.position!=relative or sector.roots[2].position+sector.BERTH!=berth: return false
+ nav.reset(self,2)
+ press_key(KEY_V)
+ if outside or trust!=50 or evidence: return false
+ print("Navigation: transfer, remote isolation and rebase passed")
+ return true
+
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy():
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -788,7 +837,7 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science","exterior","fleet","helm","astrometry","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","science","exterior","fleet","helm","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -804,8 +853,14 @@ func capture():
    press_key(KEY_I)
    press_key(KEY_RIGHT)
    press_key(KEY_RIGHT)
+  if shot=="harbour":
+   press_key(KEY_RIGHT)
+   press_key(KEY_RIGHT)
+   press_key(KEY_SPACE)
+   nav.progress(self,10.)
   if shot=="routes":
-   press_key(KEY_ESCAPE)
+   press_key(KEY_U)
+   nav.progress(self,10.)
    routes()
   if shot=="iris":
    close_page()
@@ -955,6 +1010,12 @@ func update_flight():
   telemetry.text=tactics.readout(ship)
   prompt.text="ENTER   FIRE     •     TAB   SHIP     •     T   END DRILL     •     V   BRIDGE"
   return
+ if not nav.at_port(self):
+  var i=sector.current
+  var j=stars.local
+  var body=stars.state(i,j)
+  telemetry.text="%s   /   %s\n%.3f AU   •   %.2f × Earth flux\nRadius   %d km     Rotation   %d h\n%+.1f m/s    •    U   Return to station orbit"%[sector.NAMES[i],stars.WORLDS[i][j][0],body.r,body.flux,nav.RADII[i][j],nav.HOURS[i][j],ship.speed]
+  return
  var r=ship.position.distance_to(buoy.position)
  var task="Nacre buoy    %d m    /    scan within %d m"%[ceil(r),ship.spec.range]
  if sector.current!=2: task="M   Routes   /   First Light at Nacre"
@@ -968,7 +1029,7 @@ func update_flight():
   telemetry.text+="\n\n%+.1f m/s    •    "%ship.speed+task+"\nW/S   Thrust    Arrows   Steer    A/D   Roll    Space   Brake"
 
 func record_signal():
- if sector.current!=2: return
+ if sector.current!=2 or not nav.at_port(self): return
  if ending or sample or ship.position.distance_to(buoy.position)>ship.spec.range: return
  sample=str(ship.name)
  ship.speed=0.

@@ -124,7 +124,7 @@ func hail(v):
  var dist=INF
  for t in traffic:
   if t.id!=current: continue
-  var d=v.position.distance_to(t.boat.position)
+  var d=v.position.distance_to(roots[current].position+t.boat.position)
   if d<dist:
    best=t
    dist=d
@@ -136,7 +136,7 @@ func manifest():
  return "%d lots of %s for %s"%[stock[current],GOODS[current],NAMES[(current+1)%3]]
 
 func transfer(v):
- if v.position.distance_to(BERTH)>26.:
+ if v.position.distance_to(BERTH+roots[current].position)>26.:
   message(current,"Outside transfer range. Press P to approach.",8.)
  elif cargo<0:
   if stock[current]<=0:
@@ -164,20 +164,13 @@ func jump(g,i):
  if i==current: return
  roots[current].hide()
  current=i
- g.set_starlight()
- roots[i].show()
  sky.set_shader_parameter("system_id",i)
- g.buoy.visible=i==2
- inbound=false
- for j in range(g.fleet.size()):
-  var v=g.fleet[j]
-  v.transform=Transform3D(Basis.IDENTITY,[Vector3.ZERO,Vector3(-15,3,7),Vector3(9,-3,-15)][j])
-  v.speed=0.
+ g.nav.reset(g,g.stars.STARS[i].home)
  message(i,"Welcome to "+PORTS[i]+". "+JOBS[i]+" on approach.",6.)
  if g.outside: g.set_helm(g.helm)
 
 func pilot(v,dt):
- var delta=BERTH-v.position
+ var delta=BERTH+roots[current].position-v.position
  if delta.length()<=21.:
   v.speed=0.
   inbound=false
@@ -185,14 +178,15 @@ func pilot(v,dt):
   return
  v.basis=Basis.looking_at(delta,Vector3.RIGHT if absf(delta.normalized().y)>.99 else Vector3.UP,true)
  v.speed=v.spec.speed
- v.position=v.position.move_toward(BERTH,v.speed*dt)
+ v.position=v.position.move_toward(BERTH+roots[current].position,v.speed*dt)
 
 func display(g):
- panel.visible=g.outside and g.helm and not g.tactics.active and not g.dialogue.visible
- roots[current].visible=not g.tactics.active
- g.buoy.visible=current==2 and not g.tactics.active
+ var local=g.nav.at_port(g)
+ panel.visible=local and g.outside and g.helm and not g.tactics.active and not g.dialogue.visible
+ roots[current].visible=local and not g.tactics.active
+ g.buoy.visible=local and current==2 and not g.tactics.active
  if not panel.visible: return
- var d=g.ship.position.distance_to(BERTH)
+ var d=g.ship.position.distance_to(BERTH+roots[current].position)
  panel.text=NAMES[current].to_upper()+"     /     %d contacts"%CALLS[current].size()
  panel.text+="\n"+PORTS[current]+"   ·   %d m"%ceil(d)+"\n"+manifest()
  panel.text+="\n\n"+radio[current]+"\n\nM   Routes     N   Hail nearest\n"

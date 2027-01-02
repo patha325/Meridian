@@ -110,7 +110,10 @@ func _draw():
   occupied.append(box)
   draw_rect(box,INK)
   label(box.position.x+5,box.position.y+18,caption,17,TEAL if j==selected else PAPER)
- label(52,693,"Logarithmic radius    /    Body sizes enlarged",16,ICE)
+ var route="Current orbit" if selected==stars.local else "Space   /   Fly squadron     %.3f AU"%stars.separation(i,stars.local,selected)
+ if offset!=0.: route="Home   /   Return to live time before flying"
+ label(52,693,route,19,TEAL)
+ label(540,693,"Log radius   /   Enlarged bodies",16,ICE)
  draw_rect(Rect2(842,35,553,674),Color("0c2336"))
  label(878,79,"PRIMARY    /    "+sun["class"],17,sun.tint)
  label(878,119,"%d K     •     %.2f solar masses"%[sun.temp,sun.mass],22)
@@ -118,7 +121,7 @@ func _draw():
  label(878,189,"Sector position    (%.1f,  %.1f,  %.1f) ly"%sun.xyz,17,ICE)
  draw_line(Vector2(878,211),Vector2(1358,211),LINE)
  label(878,256,w[0],31)
- label(1190,252,"LOCAL ORBIT" if selected==sun.home else "PLANET  %02d"%(selected+1),16,TEAL)
+ label(1190,252,"LOCAL ORBIT" if selected==stars.local else "PLANET  %02d"%(selected+1),16,TEAL)
  var rows=[["Semi-major axis","%.3f AU"%w[1]],["Eccentricity","%.3f"%w[2]],["Orbital period","%.2f days"%s.days],["Distance to star","%.3f AU"%s.r],["Incident flux","%.3f × Earth"%s.flux],["Flux at semi-major axis","%.3f × Earth"%reference(selected)]]
  for k in range(rows.size()):
   label(878,298+k*39,rows[k][0],18,ICE)

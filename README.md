@@ -1,10 +1,18 @@
 # Meridian · First Light
 
-**0.9.1 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.2 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Interplanetary flight
+
+From the bridge or exterior press **I**, choose a different world with **Left / Right** and press **Space**. Use **Home** first if forecasting. Try four right presses in Nacre to visit Harbour, a ringed gas giant. **U** returns the squadron to the local station orbit. The supply circuit, signal buoy and patrol traffic are available in their respective home orbits. **M** still jumps between systems.
+
+All 15 destinations have a radius, rotation period, a day/night boundary and one illustrative moon in a circular orbit. The outer planet in each system has bands and rings. Iris has a distant companion modelled visually as a wide binary. Its gravitational perturbations and contribution to heating are omitted.
+
+The flight view ray-traces the nearby planet, satellite and rings in the sky shader. The squadron travels between local scenes via a short, distance-dependent transit. This is a compressed travel effect, without a continuous trajectory or planetary landing. Recentring the active ship every 2,048 m keeps flight coordinates small. The analytic orbital clock and the local offset use double-precision scalars.
 
 ## Astrometrics
 
@@ -12,7 +20,7 @@ Press **I** on the bridge or in space outside combat training. Use **Left / Righ
 
 Sen wants the orbit whose stellar irradiance at its semi-major axis is closest to Earth's. Compare the last row across planets and press **Enter** to file your choice. **J** shows the session total. All three systems can be surveyed independently of First Light. The measurement compares incoming radiation only. Atmospheric conditions and habitability remain unknown.
 
-[stars.gd](godot/stars.gd) uses fictional sector coordinates in light-years, star-relative double-precision coordinates in AU and local flight in metres. The M menu reports three-dimensional stellar separation. Each star has five co-planar, low-eccentricity Kepler orbits evaluated from elapsed simulation seconds. The chart compresses radius logarithmically and enlarges bodies. Planet positions are chart data. The flight scene remains a local area with an illustrative sky. Jumping selects the local light tint and exposure from the destination star and orbital flux.
+[stars.gd](godot/stars.gd) uses fictional sector coordinates in light-years, star-relative double-precision coordinates in AU and local flight in metres. The M menu reports three-dimensional stellar separation. Each star has five co-planar, low-eccentricity Kepler orbits evaluated from elapsed simulation seconds. The chart compresses radius logarithmically and enlarges bodies. The same live coordinates determine transfer distance and the local lighting model. Each arrival has a local reference frame with a standard approach angle.
 
 The model uses L/Lsun = (R/Rsun)² (T/5772 K)⁴, flux relative to Earth = (L/Lsun) / r_AU², and two-body periods with negligible planet mass. The solver advances mean anomaly and solves Kepler’s equation. See [NASA’s orbital laws](https://science.nasa.gov/solar-system/orbits-and-keplers-laws/).
 
