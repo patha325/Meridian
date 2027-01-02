@@ -164,6 +164,7 @@ func jump(g,i):
  if i==current: return
  roots[current].hide()
  current=i
+ g.set_starlight()
  roots[i].show()
  sky.set_shader_parameter("system_id",i)
  g.buoy.visible=i==2

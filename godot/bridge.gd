@@ -33,6 +33,9 @@ const Hull=preload("res://ship.gd")
 var fleet=[]
 var ship
 var helm=false
+var stars=preload("res://stars.gd").new()
+var chart=preload("res://chart.gd").new()
+var sunlight=DirectionalLight3D.new()
 var sector=preload("res://sector.gd").new()
 var tactics=preload("res://tactics.gd").new()
 var deck=Node3D.new()
@@ -215,7 +218,7 @@ func build_deck():
  env.ambient_light_energy=.56
  world.environment=env
  add_child(world)
- var sun=DirectionalLight3D.new()
+ var sun=sunlight
  sun.rotation_degrees=Vector3(-42,142,0)
  sun.light_color=Color("fff1d7")
  sun.light_energy=1.07
@@ -286,12 +289,18 @@ func interface_setup():
  options.add_theme_constant_override("separation",17)
  dialogue.hide()
 
+func set_starlight():
+ var i=sector.current
+ var body=stars.state(i,stars.STARS[i].home)
+ sunlight.light_color=Color.WHITE.lerp(stars.STARS[i].tint,.42)
+ sunlight.light_energy=clampf(pow(body.flux,.25),.56,1.3)
+
 func routes():
  var body=sector.manifest()+"\n"
  var items=[]
  for i in range(3):
   body+="\n"+sector.NAMES[i]+"   /   "+sector.JOBS[i]+"\n"+str(sector.stock[i])+" lots of "+sector.GOODS[i]+"   •   "+str(sector.received[i])+" deliveries\n"
-  if sector.current!=i: items.append(["Warp squadron to "+sector.NAMES[i],i])
+  if sector.current!=i: items.append(["Warp to "+sector.NAMES[i]+"     /     %.2f ly"%stars.distance(sector.current,i),i])
  items.append(["Stay in "+sector.NAMES[sector.current],"dismiss"])
  page("IRIS SECTOR",body,items)
 
@@ -424,12 +433,22 @@ func _ready():
  camera.position=Vector3(0,1.85,3.8)
  interface_setup()
  sector.setup(self,sector.sky)
+ hud.add_child(chart)
+ chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ chart.hide()
+ set_starlight()
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  if "--test-chat" in OS.get_cmdline_user_args(): test_chat()
  if "--test" in OS.get_cmdline_user_args(): check_story()
  if "--capture" in OS.get_cmdline_user_args(): capture()
 
 func _unhandled_input(e):
+ if chart.visible:
+  if e is InputEventKey and e.pressed:
+   if e.keycode in [KEY_ESCAPE,KEY_I]:
+    if not e.echo: chart.hide()
+   else: chart.handle(e.keycode)
+  return
  if e is InputEventKey and e.pressed and not e.echo:
   if e.keycode==KEY_ESCAPE:
    if dialogue.visible: close_page()
@@ -438,6 +457,9 @@ func _unhandled_input(e):
   if dialogue.visible:
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
+   return
+  if e.keycode==KEY_I and not tactics.active:
+   chart.open(stars,sector.current)
    return
   if e.keycode==KEY_M and not tactics.active:
    routes()
@@ -482,6 +504,8 @@ func _unhandled_input(e):
    if sector.received.max()>0 or sector.cargo>=0:
     log_text+="\n\nSupply circuit    /    "+str(sector.received.reduce(func(a,b): return a+b))+" deliveries. "+sector.manifest()+"."
     if sector.received.min()>0: log_text+=" All three ports are operational."
+   if stars.surveyed.has(true):
+    log_text+="\n\nStellar surveys    /    %d of 3 filed"%stars.surveyed.count(true)
    page("MISSION LOG",log_text,[["Return","dismiss"]])
    return
   if e.keycode==KEY_V:
@@ -522,6 +546,8 @@ func _unhandled_input(e):
   pitch=clamp(pitch-e.relative.y*.002,-1.15,1.15)
 
 func _process(dt):
+ if chart.visible: return
+ stars.seconds+=dt
  elapsed+=dt
  sector.advance(dt)
  sector.display(self)
@@ -561,7 +587,7 @@ func _process(dt):
  station="Chair" if seated or Vector2(at.x,at.z-1.7).length()<2.4 else ""
  if not seated and Vector2(at.x-2.52,at.z+1.74).length()<2.6: station="Science"
  title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")+"     /     "+objective()
- prompt.text="E     TALK TO SEN" if station=="Science" else ("E   TAKE COMMAND     /     V   EXTERIOR     /     J   LOG     /     M   ROUTES" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
+ prompt.text="E     TALK TO SEN" if station=="Science" else ("E   TAKE COMMAND     /     V   EXTERIOR     /     J   LOG     /     M   ROUTES     /     I   STARS" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
 
 func press_key(code):
  var event=InputEventKey.new()
@@ -701,8 +727,29 @@ func check_sector():
  print("Sector: routes, transfer, resupply, hail and isolation passed")
  return true
 
+func check_astronomy():
+ if not stars.validate(): return false
+ var before=stars.seconds
+ var initial=ship.transform
+ press_key(KEY_I)
+ if not chart.visible: return false
+ press_key(KEY_UP)
+ _process(1.)
+ if chart.offset!=10 or stars.seconds!=before or ship.transform!=initial: return false
+ press_key(KEY_HOME)
+ press_key(KEY_ENTER)
+ if stars.surveyed[2] or chart.offset!=0: return false
+ press_key(KEY_RIGHT)
+ press_key(KEY_RIGHT)
+ press_key(KEY_ENTER)
+ press_key(KEY_ESCAPE)
+ if chart.visible or not stars.surveyed[2] or not mission_facts().contains("Earth reference flux"): return false
+ if trust!=50 or evidence or stage!=0: return false
+ print("Astrometry: orbital closure, survey and isolated forecast passed")
+ return true
+
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector():
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -741,7 +788,7 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science","exterior","fleet","helm","routes","iris","cygnus","drill","channel"]:
+ for shot in ["bridge","science","exterior","fleet","helm","astrometry","routes","iris","cygnus","drill","channel"]:
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -753,7 +800,13 @@ func capture():
   if shot=="helm":
    select_ship(2)
    set_helm(true)
-  if shot=="routes": routes()
+  if shot=="astrometry":
+   press_key(KEY_I)
+   press_key(KEY_RIGHT)
+   press_key(KEY_RIGHT)
+  if shot=="routes":
+   press_key(KEY_ESCAPE)
+   routes()
   if shot=="iris":
    close_page()
    sector.jump(self,0)
@@ -789,6 +842,7 @@ func capture():
 func mission_facts():
  var fact="First Light. A rhythm heard in the vents on Nacre has followed us into orbit. Its origin is unknown. Our escort awaits orders. An unknown signal changes when our survey beacon stops."
  fact+=" Current system is "+sector.NAMES[sector.current]+". "+sector.manifest()+"."
+ fact+=stars.facts(sector.current)
  if sample: fact+=" "+sample+" recorded a six-second silence at the buoy."
  if opinion: fact+=" Sen suspects that gaps matter."
  if red: fact+=" Shields are raised. The pulse accelerated. No weapons signatures detected."
@@ -891,7 +945,7 @@ func set_helm(enable):
  helm=enable
  ship.speed=0.
  title.text="  "+str(ship.name).to_upper()+"     /     "+ship.role.to_upper()+"     /     "+("HELM" if helm else "EXTERIOR")
- prompt.text="TAB   SHIP     •     H   INSPECT     •     M   ROUTES     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     MOUSE   ORBIT     •     WHEEL   ZOOM     •     V   BRIDGE"
+ prompt.text="TAB   SHIP     •     H   INSPECT     •     I   STARS     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     MOUSE   ORBIT     •     WHEEL   ZOOM     •     V   BRIDGE"
  position_orbit()
  update_flight()
  telemetry.show()

@@ -1,8 +1,20 @@
 # Meridian · First Light
 
-**0.9.0 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.1 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
+
+Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Astrometrics
+
+Press **I** on the bridge or in space outside combat training. Use **Left / Right** to select a planet. **Up / Down** shift the forecast by ten days, **Home** returns to the current epoch and **I / Esc** closes the chart. The simulation pauses during chart inspection.
+
+Sen wants the orbit whose stellar irradiance at its semi-major axis is closest to Earth's. Compare the last row across planets and press **Enter** to file your choice. **J** shows the session total. All three systems can be surveyed independently of First Light. The measurement compares incoming radiation only. Atmospheric conditions and habitability remain unknown.
+
+[stars.gd](godot/stars.gd) uses fictional sector coordinates in light-years, star-relative double-precision coordinates in AU and local flight in metres. The M menu reports three-dimensional stellar separation. Each star has five co-planar, low-eccentricity Kepler orbits evaluated from elapsed simulation seconds. The chart compresses radius logarithmically and enlarges bodies. Planet positions are chart data. The flight scene remains a local area with an illustrative sky. Jumping selects the local light tint and exposure from the destination star and orbital flux.
+
+The model uses L/Lsun = (R/Rsun)² (T/5772 K)⁴, flux relative to Earth = (L/Lsun) / r_AU², and two-body periods with negligible planet mass. The solver advances mean anomaly and solves Kepler’s equation. See [NASA’s orbital laws](https://science.nasa.gov/solar-system/orbits-and-keplers-laws/).
 
 ## Take command
 

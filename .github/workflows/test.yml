@@ -63,6 +63,7 @@ jobs:
           grep -q 'range gates and bridge return passed' /tmp/story.log
           grep -q 'victory, defeat and restore passed' /tmp/story.log
           grep -q 'transfer, resupply, hail and isolation passed' /tmp/story.log
+          grep -q 'orbital closure, survey and isolated forecast passed' /tmp/story.log
           grep -q 'three endings, trust and alert passed' /tmp/story.log
       - name: Test optional dialogue against a local stub
         run: |
@@ -72,7 +73,7 @@ jobs:
         run: |
           python -m pip install Pillow
           timeout 210 xvfb-run -a /tmp/godot --audio-driver Dummy -- --capture 2>&1 | tee /tmp/render.log
-          test -s ../iris.png && test -s ../cygnus.png && test -s ../routes.png && test -s ../drill.png && test -s ../bridge.png && test -s ../science.png && test -s ../exterior.png && test -s ../channel.png
+          test -s ../astrometry.png && test -s ../iris.png && test -s ../cygnus.png && test -s ../routes.png && test -s ../drill.png && test -s ../bridge.png && test -s ../science.png && test -s ../exterior.png && test -s ../channel.png
           python -c "from PIL import Image,ImageChops; a,b=[Image.open('../'+s+'.png').convert('L') for s in ('bridge','science')]; assert sum(ImageChops.difference(a,b).histogram()[32:]) > a.width*a.height*0.15"
           if grep -E 'SHADER ERROR|SCRIPT ERROR' /tmp/render.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
@@ -86,6 +87,7 @@ jobs:
             helm.png
             drill.png
             routes.png
+            astrometry.png
             iris.png
             cygnus.png
             channel.png
@@ -97,7 +99,7 @@ jobs:
           test -s ../build/Meridian.exe && test -s ../build/Meridian.pck
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian-0.9.0-preview-Windows
+          name: Meridian-0.9.1-preview-Windows
           path: |
             build/
             dialogue/*.py
