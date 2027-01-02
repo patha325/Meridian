@@ -1,10 +1,18 @@
 # Meridian · First Light
 
-**0.9.4 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.5 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
+
+## Senior staff and ready room
+
+Press **O** on the bridge to call Science (Sen), Tactical (Vale), Operations (Idris) or Helm (Park). You can also approach each station and press **E**. All four officers have scripted reports and optional local dialogue. Their reactions draw on the campaign, your formation decision, completed drills and rescues. **K** enters or leaves the walkable ready room. Press **E** inside for a private conference. Backing Vale or Idris sets the patrol formation and changes their trust. The conference choice is made once per campaign. Normal formation orders remain available.
+
+For bridge command training, press **O → 2 → 1**. The simulation pauses while typing. Press **Enter**, type an order and press **Enter** again. The supported orders are `red alert`, `yellow alert`, `focus fire`, `hold fire`, `switch target`, `repair`, `wedge`, `line abreast`, `hold position` and `end drill`. Alternatively use R/Y for alerts, G to fire or hold, B to switch target, X to repair and T to finish. Escape clears the order field. Orders are matched locally. Microphone input is not implemented. Returning from the drill restores patrol state.
+
+The existing 0.9.4 save slot also stores staff decisions, officer standing and bridge drill victories. Older checkpoints start with neutral staff standing. Save and load from the bridge or exterior outside drills, menus and transit.
 
 ## The False Heading
 

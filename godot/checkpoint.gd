@@ -21,7 +21,7 @@ func snapshot(g):
  var traffic=[]
  for t in g.sector.traffic:
   traffic.append([t.boat.transform,t.leg,t.wait,t.speed,t.loaded])
- return {"format":FORMAT,"story":fields(g,STORY),"dispatch":fields(g.dispatch,DISPATCH),
+ return {"format":FORMAT,"watch":fields(g.watch,["policy","standing","drills"]),"story":fields(g,STORY),"dispatch":fields(g.dispatch,DISPATCH),
   "system":g.sector.current,"orbit":g.stars.local,"clock":g.stars.seconds,
   "surveys":g.stars.surveyed,"visited":g.nav.visited,"offset":g.nav.origin,
   "atlas":fields(g.atlas,ATLAS),"economy":fields(g.sector,ECON),
@@ -51,6 +51,8 @@ func read(g,path):
  if not file or file.get_length()<8 or file.get_length()>1048576: return {}
  var data=file.get_var(false)
  if not data is Dictionary or data.get("format")!=FORMAT: return {}
+ if not data.has("watch"): data.watch={"policy":"","standing":[50,50,50],"drills":0}
+ if not data.watch is Dictionary or not data.watch.get("standing") is Array or data.watch.standing.size()!=3: return {}
  var template=snapshot(g)
  for key in template:
   if not data.has(key) or typeof(data[key])!=typeof(template[key]): return {}
@@ -88,6 +90,7 @@ func resume(g,path=PATH):
  g.deck.show()
  g.space.hide()
  g.telemetry.hide()
+ restore(g.watch,data.watch,["policy","standing","drills"])
  restore(g,data.story,STORY)
  restore(g.dispatch,data.dispatch,DISPATCH)
  g.dispatch.apply_bonus(g)

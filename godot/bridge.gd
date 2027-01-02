@@ -33,6 +33,7 @@ const Hull=preload("res://ship.gd")
 var fleet=[]
 var ship
 var helm=false
+var watch=preload("res://watch.gd").new()
 var dispatch=preload("res://dispatch.gd").new()
 var checkpoint=preload("res://checkpoint.gd").new()
 var nav=preload("res://navigation.gd").new()
@@ -379,6 +380,9 @@ func choose(i):
   atlas.target=-1
   sector.jump(self,action)
   return
+ if action.begins_with("crew_") or action.begins_with("policy_") or action in ["staff","start_drill"]:
+  watch.act(action)
+  return
  if action.begins_with("dispatch_"):
   dispatch.act(self,action)
   return
@@ -388,6 +392,7 @@ func choose(i):
    if not checkpoint.resume(self): dispatch.tell("No readable campaign save")
   "plot":
    close_page()
+   if watch.entered: watch.toggle_room()
    atlas.target=2
    atlas.open(sector.current)
   "return_orbit":
@@ -399,7 +404,9 @@ func choose(i):
    camera.position=Vector3(0,1.85,3.8)
    close_page()
   "dismiss": close_page()
-  "sen": briefing()
+  "sen":
+   if watch.entered: watch.toggle_room()
+   briefing()
   "chat": advanced()
   "ask":
    if not opinion: trust+=6
@@ -459,6 +466,7 @@ func _ready():
  interface_setup()
  sector.setup(self,sector.sky)
  dispatch.setup(self)
+ watch.setup(self)
  hud.add_child(chart)
  chart.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  chart.hide()
@@ -474,6 +482,9 @@ func _ready():
  if "--capture" in OS.get_cmdline_user_args(): capture()
 
 func _unhandled_input(e):
+ if watch.active:
+  watch.key(e)
+  return
  if nav.destination>=0: return
  if atlas.visible:
   if e is InputEventKey and e.pressed and (not e.echo or e.keycode in [KEY_A,KEY_D,KEY_S,KEY_W,KEY_UP,KEY_DOWN]):
@@ -496,6 +507,16 @@ func _unhandled_input(e):
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
    return
+  if not outside:
+   if e.keycode==KEY_K:
+    watch.toggle_room()
+    return
+   if e.keycode==KEY_O:
+    watch.roster()
+    return
+   if watch.entered:
+    if e.keycode==KEY_E: watch.conference()
+    return
   if not tactics.active:
    match e.keycode:
     KEY_B:
@@ -589,6 +610,7 @@ func _unhandled_input(e):
    return
   if e.keycode==KEY_E:
    if station=="Science": briefing()
+   elif station in ["Tactical","Helm","Operations"]: watch.talk({"Tactical":1,"Operations":2,"Helm":3}[station])
    elif station=="Chair": command()
   if e.keycode==KEY_R and ending!="": get_tree().reload_current_scene()
   if e.keycode==KEY_Q: get_tree().quit()
@@ -624,6 +646,12 @@ func _process(dt):
  for i in range(crew.size()):
   crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
  if dialogue.visible: return
+ if watch.active:
+  watch.tick(dt)
+  return
+ if watch.entered:
+  watch.room_step(dt)
+  return
  if outside:
   if helm:
    var axes=Vector3(key_axis(KEY_DOWN,KEY_UP),key_axis(KEY_LEFT,KEY_RIGHT),key_axis(KEY_D,KEY_A))
@@ -656,8 +684,15 @@ func _process(dt):
  var at=camera.position
  station="Chair" if seated or Vector2(at.x,at.z-1.7).length()<2.4 else ""
  if not seated and Vector2(at.x-2.52,at.z+1.74).length()<2.6: station="Science"
+ if not seated:
+  for i in [0,1,3]:
+   var pos=crew[i].position
+   if Vector2(at.x-pos.x,at.z-pos.z).length()<2.45: station=["Helm","Tactical","Science","Operations"][i]
  title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")+"     /     "+objective()
- prompt.text="E     TALK TO SEN" if station=="Science" else ("E   COMMAND   /   V   EXTERIOR   /   J   LOG   /   M   ROUTES     /     I   STARS     /     G   MAP" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
+ if station in ["Science","Tactical","Operations","Helm"]:
+  prompt.text="E   "+station.to_upper()+"    •    O   CREW    •    K   READY ROOM"
+  return
+ prompt.text=("E   COMMAND   /   V   EXTERIOR   /   J   LOG   /   M   ROUTES     /     I   STARS     /     G   MAP" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
 
 func press_key(code):
  var event=InputEventKey.new()
@@ -940,8 +975,36 @@ func check_campaign():
  print("Campaign: checkpoint, deadline, rescue and both rewards passed")
  return true
 
+func check_watch():
+ var path="user://watch-check-%s.tmp"%Time.get_ticks_usec()
+ press_key(KEY_K)
+ press_key(KEY_E)
+ choose(1)
+ if watch.policy!="line abreast" or tactics.order!=2 or watch.standing[1]!=55: return false
+ close_page()
+ press_key(KEY_K)
+ if not checkpoint.write(self,path): return false
+ watch.policy=""
+ watch.standing=[50,50,50]
+ if not checkpoint.resume(self,path) or watch.policy!="line abreast" or watch.standing[0]!=48: return false
+ DirAccess.open("user://").remove(path)
+ press_key(KEY_O)
+ choose(1)
+ choose(0)
+ if not watch.active or outside: return false
+ watch.execute("win")
+ if watch.firing or tactics.result: return false
+ watch.execute("red alert")
+ watch.execute("focus fire")
+ for i in range(500): watch.tick(.05)
+ if not tactics.result.contains("complete"): return false
+ press_key(KEY_T)
+ if tactics.active or watch.active or watch.drills!=1 or tactics.order!=2: return false
+ print("Watch: conference, checkpoint and bridge orders passed")
+ return true
+
 func check_story():
- if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign():
+ if not check_fleet() or not check_drill() or not check_sector() or not check_astronomy() or not check_navigation() or not check_atlas() or not check_campaign() or not check_watch():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -980,8 +1043,16 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
-  if shot=="dispatch": dispatch.bulletin(self)
+ for shot in ["bridge","office","staff","command","dispatch","science","exterior","fleet","helm","atlas","astrometry","harbour","routes","iris","cygnus","drill","channel"]:
+  if shot=="office": press_key(KEY_K)
+  if shot=="staff": press_key(KEY_E)
+  if shot=="command":
+   close_page()
+   watch.act("start_drill")
+   watch.execute("red alert")
+  if shot=="dispatch":
+   watch.execute("end drill")
+   dispatch.bulletin(self)
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -1055,11 +1126,16 @@ func mission_facts():
  if sample: fact+=" "+sample+" recorded a six-second silence at the buoy."
  if opinion: fact+=" Sen suspects that gaps matter."
  if red: fact+=" Shields are raised. The pulse accelerated. No weapons signatures detected."
- if evidence: fact+=" Recording confirmed three pulses and a six-second silence. We have not replied."
+ if evidence: fact+=" Recording confirmed three pulses and a six-second silence."
+ if ending: fact+=" Mission outcome: "+ending
  return fact+" Current trust: "+str(trust)+"."
 
-func advanced():
- page("SEN    /    OPEN CHANNEL","",[],true)
+func advanced(index=0):
+ watch.speaker=index
+ chat.set_officer(index)
+ var surname=watch.NAMES[index].get_slice(" ",1)
+ page(surname.to_upper()+"    /    OPEN CHANNEL","",[],index==0)
+ if index>0: options.get_child(-1).text=watch.ROLES[index].to_upper()+"     /     TRUST   "+str(watch.standing[index-1])
  in_chat=true
  # Keep the story step visible independently of model-generated text.
  ui_label(options,objective(),16,LIGHT)
@@ -1086,19 +1162,23 @@ func advanced():
  response=ui_label(scroll,chat.last_reply,19,ICE)
  response.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  entry=LineEdit.new()
- entry.placeholder_text="Ask Sen…"
+ entry.placeholder_text="Ask "+surname+"…"
  entry.max_length=480
  options.add_child(entry)
  entry.text_submitted.connect(func(_t): send_question())
  var controls=HBoxContainer.new()
  options.add_child(controls)
- for pair in [["Send",send_question],["Clear chat",clear_chat],["Return to Sen",briefing]]:
+ for pair in [["Send",send_question],["Clear chat",clear_chat],["Return",return_officer]]:
   var b=Button.new()
   b.text=pair[0]
   b.custom_minimum_size=Vector2(150,42)
   b.pressed.connect(pair[1])
   controls.add_child(b)
  entry.grab_focus()
+
+func return_officer():
+ if watch.speaker==0 and not watch.entered: briefing()
+ else: watch.talk(watch.speaker)
 
 func clear_chat():
  chat.cancel()
@@ -1112,8 +1192,8 @@ func send_question():
  if entry.text.strip_edges()=="" or chat.model=="":
   response.text="Enter a model tag and a question."
   return
- response.text="Waiting for Sen…"
- if chat.submit(entry.text,mission_facts()):
+ response.text="Awaiting local reply…"
+ if chat.submit(entry.text,mission_facts()+watch.facts()):
   entry.clear()
   entry.grab_focus()
 
@@ -1221,6 +1301,21 @@ func test_chat():
  if chat.history.size()!=8:
   get_tree().quit(1)
   return
+ for idx in [1,2,3]:
+  advanced(idx)
+  if not chat.history.is_empty():
+   get_tree().quit(1)
+   return
+  for council in [false,true]:
+   chat.council=council
+   entry.text="Question"
+   send_question()
+   while chat.pending: await get_tree().process_frame
+   if not response.text.begins_with("Advisory") or before!=mission_facts():
+    get_tree().quit(1)
+    return
+ advanced()
+ chat.council=false
  chat.model="missing"
  entry.text="Question"
  send_question()

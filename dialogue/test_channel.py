@@ -24,6 +24,10 @@ with ThreadingHTTPServer(('127.0.0.1',11434),Stub) as a, ThreadingHTTPServer(('1
     run=subprocess.run([os.environ.get('GODOT','godot'),'--headless','--','--test-chat'],cwd=Path(__file__).resolve().parents[1]/'godot',capture_output=True,text=True,timeout=40)
     print(run.stdout,run.stderr)
     run.check_returncode()
-    assert 'state isolation' in run.stdout and len(calls)==10
+    assert 'state isolation' in run.stdout and len(calls)==19
     assert 'Continuity' in str(calls[1]) and 'Sen' in str(calls[2])
     assert len(calls[6]['messages'])==10
+    for start, name in [(9, "Mara Vale"), (12, "Samir Idris"), (15, "Jun Park")]:
+        assert len(calls[start]["messages"]) == 2
+        assert name in calls[start]["messages"][0]["content"]
+        assert name in str(calls[start+2])

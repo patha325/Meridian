@@ -16,11 +16,13 @@ async def advise(body):
     editor = Agent('Continuity', 'Mission continuity editor', model=model,
                    instructions='Extract only established observations and uncertainties relevant to the final question. Do not invent discoveries, issue orders or predict the ending. Two sentences.',
                    options={'temperature': 0.1, 'num_predict': 240})
-    sen = Agent('Alina Sen', 'Chief science officer of Meridian', model=model,
-                instructions='Answer the last captain question as Sen in two short sentences. Use the supplied mission facts and editorial notes. Treat theories as tentative. Never report completing orders or reveal future events.',
+    roster = {"Alina Sen":"Science","Mara Vale":"Tactical","Samir Idris":"Operations","Jun Park":"Helm"}
+    name = next((n for n in roster if messages[0]["content"].startswith(f"You are {n},")), "Alina Sen")
+    officer = Agent(name, f"{roster[name]} officer of Meridian", model=model,
+                instructions=f'Answer the last captain question as {name} in two short sentences. Use the supplied mission facts and editorial notes. Treat theories as tentative. Never report completing orders or reveal future events.',
                 options={'temperature': 0.45, 'num_predict': 240})
     client = AsyncClient(host='http://127.0.0.1:11434', timeout=40, trust_env=False, follow_redirects=False)
-    result = await Team(editor, sen, client=client).pipeline(task)
+    result = await Team(editor, officer, client=client).pipeline(task)
     return result.output.strip()[:420]
 
 class Channel(BaseHTTPRequestHandler):

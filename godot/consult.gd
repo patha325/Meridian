@@ -11,6 +11,15 @@ var pending: HTTPRequest
 var question=""
 var last_reply="Ask about the pulse, the escort, or Sen’s concerns."
 var generation=0
+var officer=0
+const Watch=preload("res://watch.gd")
+
+func set_officer(i):
+ if i==officer: return
+ cancel()
+ officer=i
+ history.clear()
+ last_reply="Ask "+Watch.NAMES[i]+" about the current assignment."
 
 func cancel():
  generation+=1
@@ -22,7 +31,7 @@ func cancel():
 func submit(text:String, facts:String):
  if pending!=null or text.strip_edges()=="" or model.strip_edges()=="": return false
  question=text.strip_edges().left(480)
- var messages=[{"role":"system","content":"You are Alina Sen, Meridian's chief science officer. Answer the captain naturally, in character, in at most three sentences. Discuss uncertainty. Never claim an order was executed, reveal future discoveries, or invent readings. You cannot issue orders or alter the mission. Current authoritative facts override prior speculation. "+facts}]
+ var messages=[{"role":"system","content":"You are "+Watch.NAMES[officer]+", Meridian’s "+Watch.ROLES[officer]+" officer. "+Watch.VOICES[officer]+" Answer the captain naturally, in character, in at most three sentences. Discuss uncertainty. Never claim an order was executed, reveal future discoveries, or invent readings. You cannot issue orders or alter the mission. Current authoritative facts override prior speculation. "+facts}]
  messages.append_array(history)
  messages.append({"role":"user","content":question})
  var payload={"model":model,"messages":messages,"stream":false,"think":false,"options":{"temperature":.48,"num_predict":160}}

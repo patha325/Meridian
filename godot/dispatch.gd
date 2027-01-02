@@ -173,5 +173,5 @@ func tick(g,dt):
    ribbon.text+="     •     %d m     "%ceil(d)+("E   Rescue" if d<=g.ship.spec.range else "F   Face ship")
  elif phase=="rescued": ribbon.text="B   Dispatch    /    Nacre · Skerry    /    E   Scan at helm"
  elif phase=="review": ribbon.text="B   Review the Skerry scan"
- elif not g.outside: ribbon.text="B   Dispatch     •     F5   Save     •     F9   Load"
+ elif not g.outside: ribbon.text="O   Crew     •     K   Ready room     •     B   Dispatch     •     F5 / F9   Save / Load"
  else: ribbon.hide()
