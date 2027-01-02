@@ -1,6 +1,6 @@
 # Meridian · First Light
 
-**0.8.0 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.0 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
@@ -11,6 +11,20 @@ Import [project.godot](godot/project.godot) in Godot 4.5 or later and press F5. 
 Walk with WASD. Click to capture the mouse and look around. Press E near the central chair or the forward starboard science station. Pick numbered dialogue options with the keyboard or mouse. Escape closes a panel or releases the mouse. Back away from the chair with S. R restarts after a decision. Q quits from the bridge.
 
 Sen remembers whether you asked for her interpretation. Compare the three log entries by replaying the encounter. The story is scripted and trust lasts for the encounter. The Godot preview has a walkable bridge and a conversation scene. Campaign combat, away missions, audio and campaign saves remain in the browser demo.
+
+## Life in the Iris sector
+
+Press **M** from the bridge or exterior to move the squadron between systems. In helm view (**V → H** from the bridge), follow the local text traffic feed or press **N** to hail the nearest vessel. Boats continue their rounds in all three systems while you are away. The orange asteroid belt marks Cygnus, violet skies mark Iris, and the original ocean world marks Nacre.
+
+| System | Outbound freight | First delivery received |
+| --- | --- | --- |
+| Nacre | Cultures for Port Iris | Filter mesh reopens sample intake and speeds up skiffs |
+| Port Iris | Coil packs for Cygnus Relay | Cultures reopen the clinic and speed up couriers |
+| Cygnus Relay | Filter mesh for Nacre | Coils power the beacon and accelerate patrols |
+
+From Nacre, press **P** at the helm to approach Pelagos Lab automatically. **L** loads one lot within 26 m. Use **M** to warp to Port Iris, then **P** and **L** to deliver. Press **L** again to take the next shipment. Repeat through Cygnus and back to Nacre. Each first delivery lights a station beacon. Local haulers refill outbound stores up to six lots. **J** records progress. Steering, thrust or braking cancels the approach.
+
+Travel is instantaneous. Cargo, upgrades and traffic are local to the current session. Replaying First Light resets them. This optional circuit does not change Sen’s trust. Return to Nacre to complete the story.
 
 ## Fly the squadron
 

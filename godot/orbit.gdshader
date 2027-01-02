@@ -1,4 +1,5 @@
 shader_type sky;
+uniform int system_id = 2;
 float hash(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
  a+=dot(a,a.yzx+33.33);
@@ -20,6 +21,8 @@ float clouds(vec2 p){
 }
 void sky(){
  vec3 d=EYEDIR;
+ if(system_id==0){ d=vec3(d.x,d.y,-d.z); }
+ if(system_id==1){ d=vec3(-d.x,d.y,-d.z); }
  // Sample a fixed sky in all flight directions. Project the planet only
  // once, with the stereographic pole behind the viewer at bridge start.
  vec3 cell=floor(d*480.);
@@ -43,5 +46,7 @@ void sky(){
  }
  c+=vec3(.21,.76,1.)*exp(-abs(h)*73.)+vec3(.045,.15,.23)*exp(-abs(h)*20.);
  }
+ if(system_id==1){ c=c.bgr*vec3(1.,.86,.66); }
+ if(system_id==0){ c=vec3(c.r*.91+c.b*.26,c.g*.79,c.b*1.1); }
  COLOR=c;
 }

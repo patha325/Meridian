@@ -33,6 +33,7 @@ const Hull=preload("res://ship.gd")
 var fleet=[]
 var ship
 var helm=false
+var sector=preload("res://sector.gd").new()
 var tactics=preload("res://tactics.gd").new()
 var deck=Node3D.new()
 var space=Node3D.new()
@@ -206,6 +207,7 @@ func build_deck():
  var sky=Sky.new()
  var sky_material=ShaderMaterial.new()
  sky_material.shader=preload("res://orbit.gdshader")
+ sector.sky=sky_material
  sky.sky_material=sky_material
  env.sky=sky
  env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -284,6 +286,15 @@ func interface_setup():
  options.add_theme_constant_override("separation",17)
  dialogue.hide()
 
+func routes():
+ var body=sector.manifest()+"\n"
+ var items=[]
+ for i in range(3):
+  body+="\n"+sector.NAMES[i]+"   /   "+sector.JOBS[i]+"\n"+str(sector.stock[i])+" lots of "+sector.GOODS[i]+"   •   "+str(sector.received[i])+" deliveries\n"
+  if sector.current!=i: items.append(["Warp squadron to "+sector.NAMES[i],i])
+ items.append(["Stay in "+sector.NAMES[sector.current],"dismiss"])
+ page("IRIS SECTOR",body,items)
+
 func page(heading,body,items,sen=false):
  in_chat=false
  chat.cancel()
@@ -305,6 +316,9 @@ func page(heading,body,items,sen=false):
   b.add_theme_font_size_override("font_size",18)
   b.pressed.connect(choose.bind(i))
   options.add_child(b)
+ if heading=="IRIS SECTOR":
+  ui_label(options,"P    APPROACH PORT      /      L    TRANSFER",15,ICE)
+  return
  ui_label(options,"SEN    /    TRUST  "+str(trust)+"          ESC    /    BRIDGE",15,ICE)
 
 func close_page():
@@ -326,7 +340,9 @@ func command():
  camera.position=Vector3(0,1.66,1.28)
  yaw=0
  pitch=0
- if ending!="":
+ if sector.current!=2 and not ending:
+  page("FIRST LIGHT","The signal is still at Nacre. We can return now or continue the supply run.",[["Return squadron to Nacre",2],["Leave the chair","stand"]])
+ elif ending!="":
   page("CAPTAIN’S LOG",ending,[["Replay First Light","reset"],["Leave the chair","stand"]])
  elif stage==0:
   page("FIRST LIGHT","Since leaving Nacre, we have heard the same rhythm we recorded in the vents. This time it is following us. Sen requests radio silence. Our escort is waiting for orders.",[["Consult Alina Sen","sen"],["Take the ship to red alert","alert"],["Leave the chair","stand"]])
@@ -338,6 +354,10 @@ func command():
 func choose(i):
  if i<0 or i>=choice_list.size(): return
  var action=choice_list[i][1]
+ if action is int:
+  close_page()
+  sector.jump(self,action)
+  return
  match action:
   "reset": get_tree().reload_current_scene()
   "stand":
@@ -403,6 +423,7 @@ func _ready():
  camera.fov=65
  camera.position=Vector3(0,1.85,3.8)
  interface_setup()
+ sector.setup(self,sector.sky)
  Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
  if "--test-chat" in OS.get_cmdline_user_args(): test_chat()
  if "--test" in OS.get_cmdline_user_args(): check_story()
@@ -418,7 +439,17 @@ func _unhandled_input(e):
    if in_chat: return
    if e.keycode>=KEY_1 and e.keycode<=KEY_4: choose(e.keycode-KEY_1)
    return
+  if e.keycode==KEY_M and not tactics.active:
+   routes()
+   return
   if outside and helm:
+   if not tactics.active:
+    match e.keycode:
+     KEY_N: sector.hail(ship)
+     KEY_P:
+      sector.inbound=not sector.inbound
+      ship.speed=0.
+     KEY_L: sector.transfer(ship)
    if e.keycode==KEY_T:
     if tactics.active: tactics.finish(self)
     else: tactics.begin(self)
@@ -448,6 +479,9 @@ func _unhandled_input(e):
    if red: log_text+="\n\nAlert   /   Shields raised. No weapons signatures."
    if evidence: log_text+="\n\n03    Verified   /   Three pulses and a six-second silence. The beacon interrupts the exchange."
    if ending!="": log_text+="\n\n04    Outcome   /   "+ending
+   if sector.received.max()>0 or sector.cargo>=0:
+    log_text+="\n\nSupply circuit    /    "+str(sector.received.reduce(func(a,b): return a+b))+" deliveries. "+sector.manifest()+"."
+    if sector.received.min()>0: log_text+=" All three ports are operational."
    page("MISSION LOG",log_text,[["Return","dismiss"]])
    return
   if e.keycode==KEY_V:
@@ -459,7 +493,8 @@ func _unhandled_input(e):
     KEY_1,KEY_2,KEY_3: select_ship(e.keycode-KEY_1)
     KEY_H: set_helm(not helm)
     KEY_F:
-     if helm and ship.position.distance_to(buoy.position)>1.:
+     if helm and sector.current==2 and ship.position.distance_to(buoy.position)>1.:
+      sector.inbound=false
       var aim=ship.position.direction_to(buoy.position)
       ship.basis=Basis.looking_at(aim,Vector3.RIGHT if absf(aim.y)>.99 else Vector3.UP,true)
     KEY_E:
@@ -488,6 +523,8 @@ func _unhandled_input(e):
 
 func _process(dt):
  elapsed+=dt
+ sector.advance(dt)
+ sector.display(self)
  for i in range(crew.size()):
   crew[i].rotation.y=.11*sin(elapsed*.67+i*2)
  if dialogue.visible: return
@@ -495,7 +532,11 @@ func _process(dt):
   if helm:
    var axes=Vector3(key_axis(KEY_DOWN,KEY_UP),key_axis(KEY_LEFT,KEY_RIGHT),key_axis(KEY_D,KEY_A))
    var step=minf(dt,.05)
-   if not tactics.active or not tactics.result:
+   if axes.length_squared()>0 or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_SPACE):
+    sector.inbound=false
+   if sector.inbound and not tactics.active:
+    sector.pilot(ship,step)
+   elif not tactics.active or not tactics.result:
     ship.steer(step,axes,key_axis(KEY_W,KEY_S),Input.is_key_pressed(KEY_SPACE),tactics.drive(ship))
    if tactics.active:
     tactics.tick(self,step,Input.is_key_pressed(KEY_ENTER))
@@ -520,7 +561,7 @@ func _process(dt):
  station="Chair" if seated or Vector2(at.x,at.z-1.7).length()<2.4 else ""
  if not seated and Vector2(at.x-2.52,at.z+1.74).length()<2.6: station="Science"
  title.text="  M E R I D I A N      /      01    BRIDGE      •      "+("RED ALERT" if red else "FIRST LIGHT")+"     /     "+objective()
- prompt.text="E     TALK TO SEN" if station=="Science" else ("E   TAKE COMMAND     /     V   EXTERIOR     /     J   LOG" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
+ prompt.text="E     TALK TO SEN" if station=="Science" else ("E   TAKE COMMAND     /     V   EXTERIOR     /     J   LOG     /     M   ROUTES" if station=="Chair" else "WASD    WALK     /     MOUSE    LOOK     /     Q    QUIT")
 
 func press_key(code):
  var event=InputEventKey.new()
@@ -623,8 +664,45 @@ func check_drill():
  print("Drill: formation, shields, systems, victory, defeat and restore passed")
  return true
 
+func check_sector():
+ press_key(KEY_V)
+ press_key(KEY_H)
+ press_key(KEY_M)
+ choose(0)
+ if sector.current!=0 or buoy.visible: return false
+ press_key(KEY_L)
+ if sector.cargo!=-1: return false
+ press_key(KEY_P)
+ for i in range(120): _process(.05)
+ var inventory=sector.stock[0]
+ press_key(KEY_L)
+ if sector.cargo!=0 or sector.stock[0]!=inventory-1: return false
+ press_key(KEY_N)
+ if not sector.radio[0].contains(" m"): return false
+ press_key(KEY_M)
+ choose(0)
+ if sector.current!=1: return false
+ press_key(KEY_P)
+ for i in range(120): _process(.05)
+ press_key(KEY_L)
+ if sector.cargo!=-1 or sector.received[1]!=1 or not sector.lamps[1].visible: return false
+ press_key(KEY_T)
+ _process(.05)
+ if sector.roots[1].visible: return false
+ press_key(KEY_T)
+ _process(.05)
+ if buoy.visible or not sector.roots[1].visible: return false
+ for i in range(800): sector.advance(.05)
+ if sector.stock[0]<inventory: return false
+ press_key(KEY_M)
+ choose(1)
+ press_key(KEY_V)
+ if sector.current!=2 or not buoy.visible or evidence or trust!=50: return false
+ print("Sector: routes, transfer, resupply, hail and isolation passed")
+ return true
+
 func check_story():
- if not check_fleet() or not check_drill():
+ if not check_fleet() or not check_drill() or not check_sector():
   push_error("Fleet checks failed")
   get_tree().quit(1)
   return
@@ -663,7 +741,7 @@ func check_story():
  get_tree().quit()
 
 func capture():
- for shot in ["bridge","science","exterior","fleet","helm","drill","channel"]:
+ for shot in ["bridge","science","exterior","fleet","helm","routes","iris","cygnus","drill","channel"]:
   if shot=="exterior":
    close_page()
    set_exterior(true)
@@ -675,7 +753,13 @@ func capture():
   if shot=="helm":
    select_ship(2)
    set_helm(true)
+  if shot=="routes": routes()
+  if shot=="iris":
+   close_page()
+   sector.jump(self,0)
+  if shot=="cygnus": sector.jump(self,1)
   if shot=="drill":
+   sector.jump(self,2)
    press_key(KEY_T)
    press_key(KEY_R)
    press_key(KEY_G)
@@ -704,6 +788,7 @@ func capture():
 
 func mission_facts():
  var fact="First Light. A rhythm heard in the vents on Nacre has followed us into orbit. Its origin is unknown. Our escort awaits orders. An unknown signal changes when our survey beacon stops."
+ fact+=" Current system is "+sector.NAMES[sector.current]+". "+sector.manifest()+"."
  if sample: fact+=" "+sample+" recorded a six-second silence at the buoy."
  if opinion: fact+=" Sen suspects that gaps matter."
  if red: fact+=" Shields are raised. The pulse accelerated. No weapons signatures detected."
@@ -779,6 +864,7 @@ func key_axis(positive,negative):
  return int(Input.is_key_pressed(positive))-int(Input.is_key_pressed(negative))
 
 func set_exterior(enable):
+ sector.inbound=false
  outside=enable
  deck.visible=not enable
  space.visible=enable
@@ -801,10 +887,11 @@ func select_ship(index):
  set_helm(helm)
 
 func set_helm(enable):
+ sector.inbound=false
  helm=enable
  ship.speed=0.
  title.text="  "+str(ship.name).to_upper()+"     /     "+ship.role.to_upper()+"     /     "+("HELM" if helm else "EXTERIOR")
- prompt.text="TAB   SHIP     •     H   INSPECT     •     F   FACE BUOY     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     MOUSE   ORBIT     •     WHEEL   ZOOM     •     V   BRIDGE"
+ prompt.text="TAB   SHIP     •     H   INSPECT     •     M   ROUTES     •     V   BRIDGE" if helm else "TAB   SHIP     •     H   HELM     •     MOUSE   ORBIT     •     WHEEL   ZOOM     •     V   BRIDGE"
  position_orbit()
  update_flight()
  telemetry.show()
@@ -816,15 +903,18 @@ func update_flight():
   return
  var r=ship.position.distance_to(buoy.position)
  var task="Nacre buoy    %d m    /    scan within %d m"%[ceil(r),ship.spec.range]
- if ending: task="First Light complete    /    J   Log"
+ if sector.current!=2: task="M   Routes   /   First Light at Nacre"
+ elif ending: task="First Light complete    /    J   Log"
  elif sample: task=sample+" recorded the gap    /    V   Return to Sen"
  elif helm and r<=ship.spec.range: task="E    Record the pulse passively"
  telemetry.text="01   Meridian     02   Kestrel     03   Tern\n%s   ·   %d m/s max   ·   %d m sensors"%[ship.role,ship.spec.speed,ship.spec.range]
  if helm:
+  if sector.current==2 and not sample and not ending: telemetry.text+="\nF   Face listening buoy"
   telemetry.text+="\nC   Formation   /   "+tactics.ORDERS[tactics.order]+"     •     T   Combat drill"
   telemetry.text+="\n\n%+.1f m/s    •    "%ship.speed+task+"\nW/S   Thrust    Arrows   Steer    A/D   Roll    Space   Brake"
 
 func record_signal():
+ if sector.current!=2: return
  if ending or sample or ship.position.distance_to(buoy.position)>ship.spec.range: return
  sample=str(ship.name)
  ship.speed=0.
