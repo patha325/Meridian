@@ -89,12 +89,27 @@ func _draw():
  for r in range(40,18,-2):
   draw_circle(Vector2(424,400),r,Color(sun.tint,.045))
  draw_circle(Vector2(424,400),19,sun.tint)
- for j in range(5):
+ var occupied=[Rect2(396,372,56,56)]
+ for pos in centers: occupied.append(Rect2(pos-Vector2(16,16),Vector2(32,32)))
+ for rank in range(5):
+  var j=(selected+rank)%5
   var p=centers[j]
   if j==selected: draw_arc(p,18,0,TAU,48,TEAL,2.,true)
   draw_circle(p,8+j,PALETTE[j])
   draw_circle(p+Vector2(-3,2),5+j,Color(INK,.45))
-  label(p.x+17,p.y-13,worlds[j][0],17,TEAL if j==selected else PAPER)
+  var caption=worlds[j][0]
+  var width=ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+10.
+  var sign_x=-1 if p.x<424 else 1
+  var box=Rect2()
+  for k in range(18):
+   var side=sign_x if k%2==0 else -sign_x
+   var y=p.y-12+[-16,16,0,-40,40,-66,66,-92,92][k>>1]
+   box=Rect2(p.x+19 if side>0 else p.x-19-width,y,width,24)
+   if box.position.y<108 or box.end.y>672: continue
+   if not occupied.any(func(other): return other.intersects(box)): break
+  occupied.append(box)
+  draw_rect(box,INK)
+  label(box.position.x+5,box.position.y+18,caption,17,TEAL if j==selected else PAPER)
  label(52,693,"Logarithmic radius    /    Body sizes enlarged",16,ICE)
  draw_rect(Rect2(842,35,553,674),Color("0c2336"))
  label(878,79,"PRIMARY    /    "+sun["class"],17,sun.tint)
