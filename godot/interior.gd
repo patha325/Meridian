@@ -102,6 +102,7 @@ var pupils=[]
 func portrait(g,head,idx):
  var face=HEADS[idx].instantiate()
  head.add_child(face)
+ var roots=face.get_node("Crown").mesh.surface_get_material(0).albedo_color
  for part in face.get_children():
   if not part is MeshInstance3D: continue
   for slot in part.mesh.get_surface_count():
@@ -112,6 +113,8 @@ func portrait(g,head,idx):
    finish.shader=preload("res://complexion.gdshader")
    finish.set_shader_parameter("pigment",source.albedo_color)
    finish.set_shader_parameter("hair",hair)
+   finish.set_shader_parameter("roots",roots)
+   finish.set_shader_parameter("scalp",part.name=="Sculpt" and not hair)
    part.set_surface_override_material(slot,finish)
  jaws.append(face.get_node("Sculpt"))
  brows.append([face.get_node("BrowL"),face.get_node("BrowR")])
