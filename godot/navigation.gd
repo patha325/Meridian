@@ -85,8 +85,8 @@ func render(g):
  # One representative satellite per world, in a tilted circular orbit.
  var mass_ratio=pow(RADII[i][j]/6371.,3)*(0.24 if j==4 else .95)
  var lunar_radius=9. if j==4 else 6.
- var lunar_angle=.79+time*sqrt(3.9860044e14*mass_ratio/pow(lunar_radius*radius,3))
- var moon=center+Vector3(cos(lunar_angle),.35*sin(lunar_angle),.93675*sin(lunar_angle))*lunar_radius
+ var lunar_angle=.63+time*sqrt(3.9860044e14*mass_ratio/pow(lunar_radius*radius,3))
+ var moon=center+Vector3(cos(lunar_angle),-.35*sin(lunar_angle),.93675*sin(lunar_angle))*lunar_radius
  var transit=0.
  if destination>=0: transit=sin(PI*remaining/duration)
  shader.set_shader_parameter("flight",g.outside)

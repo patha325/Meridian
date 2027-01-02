@@ -50,7 +50,7 @@ void sky(){
  vec3 c=vec3(.003,.011,.029)+vec3(.005,.033,.052)*noise2((d.xy+d.z*.5)*7.)+step(.998,s)*vec3(.65);
  c+=sparkle(d,sunward,primary,sun_radius);
  if(system_id==0){
-  vec3 binary=normalize(vec3(.44*cos(companion_phase),.31,1.+.44*sin(companion_phase)));
+  vec3 binary=normalize(vec3(.57*cos(companion_phase),-.035,1.+.44*sin(companion_phase)));
   c+=sparkle(d,binary,vec3(1.,.57,.28),.002);
  }
  float t=sphere_hit(d,planet,1.);
