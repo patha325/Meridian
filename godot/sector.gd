@@ -133,6 +133,7 @@ func hail(v):
 
 func manifest():
  if cargo>=0: return GOODS[cargo].capitalize()+" aboard for "+PORTS[(cargo+1)%3]
+ if current>=3: return "Outside station network"
  return "%d lots of %s for %s"%[stock[current],GOODS[current],NAMES[(current+1)%3]]
 
 func transfer(v):
@@ -161,12 +162,12 @@ func transfer(v):
   cargo=-1
 
 func jump(g,i):
- if i==current: return
+ if i==current or g.stars.distance(current,i)>g.atlas.RANGE_LY: return
  roots[current].hide()
  current=i
  sky.set_shader_parameter("system_id",i)
  g.nav.reset(g,g.stars.STARS[i].home)
- message(i,"Welcome to "+PORTS[i]+". "+JOBS[i]+" on approach.",6.)
+ if i<3: message(i,"Welcome to "+PORTS[i]+". "+JOBS[i]+" on approach.",6.)
  if g.outside: g.set_helm(g.helm)
 
 func pilot(v,dt):
@@ -183,7 +184,7 @@ func pilot(v,dt):
 func display(g):
  var local=g.nav.at_port(g)
  panel.visible=local and g.outside and g.helm and not g.tactics.active and not g.dialogue.visible
- roots[current].visible=local and not g.tactics.active
+ roots[current].visible=(local or (current>=3 and g.stars.local==2 and g.nav.destination<0)) and not g.tactics.active
  g.buoy.visible=local and current==2 and not g.tactics.active
  if not panel.visible: return
  var d=g.ship.position.distance_to(BERTH+roots[current].position)

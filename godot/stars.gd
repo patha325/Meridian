@@ -2,13 +2,13 @@ extends RefCounted
 
 # Stellar coordinates in light-years, orbital elements in AU and radians.
 # Keep layers separate. Only project to single-precision vectors when drawing.
-const STARS=[
+var STARS=[
  {"name":"Port Iris","class":"F8 V","xyz":[-4.,2.,3.],"mass":1.18,"radius":1.21,"temp":6200.,"home":2,"tint":Color("d4eeff")},
  {"name":"Cygnus Relay","class":"M2 V","xyz":[2.,5.,-1.],"mass":.43,"radius":.44,"temp":3500.,"home":3,"tint":Color("ff9766")},
  {"name":"Nacre","class":"K2 V","xyz":[0.,0.,0.],"mass":.79,"radius":.80,"temp":5070.,"home":2,"tint":Color("ffce82")}
 ]
 # Name, semi-major axis, eccentricity, mean anomaly at epoch, periapsis angle.
-const WORLDS=[
+var WORLDS=[
  [["Kiln",.33,.05,.8,.2],["Porcelain",.74,.1,3.,.5],["Iris",1.41,.03,1.9,.7],["Rook",2.5,.18,4.,1.4],["Silk",5.9,.07,5.,2.]],
  [["Flint",.061,.014,.1,0.],["Sable",.162,.08,4.,.2],["Croft",.32,.06,2.,.5],["Cinder",.73,.14,4.7,1.1],["Vesper",1.75,.12,3.,.9]],
  [["Aster",.09,.025,3.,.5],["Brass",.28,.13,1.5,.7],["Nacre",.62,.04,5.1,.38],["Skerry",1.12,.15,3.8,.5],["Harbour",3.8,.08,1.1,.7]]
@@ -59,7 +59,7 @@ func facts(i):
 func validate():
  if absf(period(1.,1.)-365.257)>.002: return false
  if absf(distance(2,0)-sqrt(29.))>1.e-9: return false
- for i in range(3):
+ for i in range(STARS.size()):
   for j in range(5):
    var w=WORLDS[i][j]
    var s=state(i,j)

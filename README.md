@@ -1,16 +1,24 @@
 # Meridian · First Light
 
-**0.9.2 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
+**0.9.3 development preview** · [Godot project](godot/) · [Five-mission browser demo](tech%20demo/) · [Builds](https://github.com/patha325/Meridian/actions/workflows/test.yml)
 
 The new Godot project explores one question. When the signal changes every time you transmit, what would it mean to answer by staying silent?
 
 Development builds continue as v0.9.1, v0.9.2 and subsequent patch versions. **v1.0 is reserved for the first full release.**
 
+## Stellar navigation
+
+Press **G** outside training to open the rotating 3D map. **Left / Right** select stars, **WASD** rotates, **Up / Down** zooms, and **Home** plots a return to Nacre. The planner minimises total distance over legs of at most 8.5 light-years. **Enter** jumps the entire squadron one leg. Reopen **G** and press **Enter** for each remaining leg. Gold marks the current system and teal marks the course. Sol is a reference point.
+
+For a rescue from a fresh start, press **G → Right → Right** to select Wolf 359. Fly both legs, then press **3** to take Tern’s helm. **F** faces the pod. Hold **W** to accelerate, brake with **Space**, then press **E** within sensor range. **J** records the rescue. **I** gives access to the other four orbits. At each one, **E** names the planet and estimates equilibrium temperature assuming uniform heat redistribution, Earth-like reflectivity (0.30) and no greenhouse warming. **U** returns to the contact orbit in these five systems. Exploration records last for the session.
+
+The chart uses rounded positions and spectral types for four stars from [OpenStax Astronomy 2e, Appendix I](https://openstax.org/books/astronomy-2e/pages/i-the-nearest-stars-brown-dwarfs-and-white-dwarfs). Right ascension, declination and distance were converted to Cartesian coordinates, with Sol at (-4, 0, 0) in the fictional Nacre frame. Stellar physics parameters are estimates. This offline sample omits proper motion. Wayfarer is fictional. Seeded generation supplies five fictional worlds per new star, independent of observed exoplanet catalogues. Only the original three systems have civilian ports.
+
 ## Interplanetary flight
 
-From the bridge or exterior press **I**, choose a different world with **Left / Right** and press **Space**. Use **Home** first if forecasting. Try four right presses in Nacre to visit Harbour, a ringed gas giant. **U** returns the squadron to the local station orbit. The supply circuit, signal buoy and patrol traffic are available in their respective home orbits. **M** still jumps between systems.
+From the bridge or exterior press **I**, choose a different world with **Left / Right** and press **Space**. Use **Home** first if forecasting. Try four right presses in Nacre to visit Harbour, a ringed gas giant. **U** returns the squadron to the local station orbit. The supply circuit, signal buoy and patrol traffic are available in their respective home orbits. **M** lists station routes in the original three systems and opens the stellar map beyond them.
 
-All 15 destinations have a radius, rotation period, a day/night boundary and one illustrative moon in a circular orbit. The outer planet in each system has bands and rings. Iris has a distant companion modelled visually as a wide binary. Its gravitational perturbations and contribution to heating are omitted.
+All 40 destinations have a radius, rotation period, a day/night boundary and one illustrative moon in a circular orbit. The outer planet in each system has bands and rings. Iris has a distant companion modelled visually as a wide binary. Its gravitational perturbations and contribution to heating are omitted.
 
 The flight view ray-traces the nearby planet, satellite and rings in the sky shader. The squadron travels between local scenes via a short, distance-dependent transit. This is a compressed travel effect, without a continuous trajectory or planetary landing. Recentring the active ship every 2,048 m keeps flight coordinates small. The analytic orbital clock and the local offset use double-precision scalars.
 
@@ -18,7 +26,7 @@ The flight view ray-traces the nearby planet, satellite and rings in the sky sha
 
 Press **I** on the bridge or in space outside combat training. Use **Left / Right** to select a planet. **Up / Down** shift the forecast by ten days, **Home** returns to the current epoch and **I / Esc** closes the chart. The simulation pauses during chart inspection.
 
-Sen wants the orbit whose stellar irradiance at its semi-major axis is closest to Earth's. Compare the last row across planets and press **Enter** to file your choice. **J** shows the session total. All three systems can be surveyed independently of First Light. The measurement compares incoming radiation only. Atmospheric conditions and habitability remain unknown.
+Sen wants the orbit whose stellar irradiance at its semi-major axis is closest to Earth's. Compare the last row across planets and press **Enter** to file your choice. **J** shows the session total. All eight systems can be surveyed independently of First Light. The measurement compares incoming radiation only. Atmospheric conditions and habitability remain unknown.
 
 [stars.gd](godot/stars.gd) uses fictional sector coordinates in light-years, star-relative double-precision coordinates in AU and local flight in metres. The M menu reports three-dimensional stellar separation. Each star has five co-planar, low-eccentricity Kepler orbits evaluated from elapsed simulation seconds. The chart compresses radius logarithmically and enlarges bodies. The same live coordinates determine transfer distance and the local lighting model. Each arrival has a local reference frame with a standard approach angle.
 

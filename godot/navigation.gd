@@ -1,9 +1,9 @@
 extends RefCounted
 
 # Mean radii (km) and sidereal rotation periods (hours), fictional worlds.
-const RADII=[[3400.,5500.,6900.,8400.,56300.],[2300.,5800.,3600.,4700.,38400.],[2900.,6500.,6210.,4100.,61400.]]
-const HOURS=[[55.,38.,27.,19.,11.],[94.,70.,33.,36.,13.],[69.,30.,23.,32.,10.]]
-const COLORS=[
+var RADII=[[3400.,5500.,6900.,8400.,56300.],[2300.,5800.,3600.,4700.,38400.],[2900.,6500.,6210.,4100.,61400.]]
+var HOURS=[[55.,38.,27.,19.,11.],[94.,70.,33.,36.,13.],[69.,30.,23.,32.,10.]]
+var COLORS=[
  [Color("dc663a"),Color("c89c74"),Color("9469ba"),Color("ba6845"),Color("ce9d64")],
  [Color("905444"),Color("82ada0"),Color("abbabf"),Color("c77931"),Color("83bdbc")],
  [Color("cc5a36"),Color("c9964d"),Color("188bb6"),Color("86aec9"),Color("c88d68")]]
@@ -16,7 +16,7 @@ var target_name=""
 var visited=[[],[],[]]
 
 func at_port(g):
- return destination<0 and g.stars.local==g.stars.STARS[g.sector.current].home
+ return g.sector.current<3 and destination<0 and g.stars.local==g.stars.STARS[g.sector.current].home
 
 func reset(g,j):
  g.stars.local=j
