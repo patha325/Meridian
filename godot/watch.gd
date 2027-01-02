@@ -74,8 +74,8 @@ func toggle_room():
  game.seated=false
  game.camera.position=Vector3(0,1.78,game.interior.OFFICE-3.2 if entered else 3.8)
  game.pitch=-.12 if entered else 0.
- game.yaw=0.
- game.camera.rotation=Vector3(game.pitch,0,0)
+ game.yaw=PI if entered else 0.
+ game.camera.rotation=Vector3(game.pitch,game.yaw,0)
  game.station=""
 
 func room_step(dt):

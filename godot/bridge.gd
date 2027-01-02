@@ -972,11 +972,13 @@ func check_campaign():
 func check_watch():
  var path="user://watch-check-%s.tmp"%Time.get_ticks_usec()
  press_key(KEY_K)
+ if not watch.entered or -camera.basis.z.z<.98: return false
  press_key(KEY_E)
  choose(1)
  if watch.policy!="line abreast" or tactics.order!=2 or watch.standing[1]!=55: return false
  close_page()
  press_key(KEY_K)
+ if watch.entered or -camera.basis.z.z>-.98: return false
  if not checkpoint.write(self,path): return false
  watch.policy=""
  watch.standing=[50,50,50]
